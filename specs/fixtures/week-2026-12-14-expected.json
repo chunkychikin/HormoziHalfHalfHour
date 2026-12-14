@@ -1,0 +1,41 @@
+{
+  "weekStart": "2026-12-14",
+  "timeZone": "Australia/Sydney",
+  "slotMinutes": 15,
+  "filledBlocks": 122,
+  "totalHours": 30.5,
+  "weekHours": 168,
+  "percentOfWeekLogged": 0.181547619,
+  "unloggedHoursWholeWeek": 137.5,
+  "unloggedHoursAt_2026-12-15T09:15": 2.75,
+  "topCategory": "Health & Recovery",
+  "topAction": "Doomscroll",
+  "categoryByDay": {
+    "High-Leverage / Output": [1.25, 0.5, 0, 0, 0, 0, 0],
+    "Health & Recovery":      [13.0, 1.5, 0, 0, 0, 0, 0],
+    "Low-Leverage / Leaks":   [7.25, 6.75, 0, 0, 0, 0, 0],
+    "Life / Admin":           [0.25, 0, 0, 0, 0, 0, 0],
+    "Education/Upskilling":   [0, 0, 0, 0, 0, 0, 0]
+  },
+  "dayTotals": [21.75, 8.75, 0, 0, 0, 0, 0],
+  "categoryTotals": {
+    "High-Leverage / Output": {"hours": 1.75, "pctLogged": 0.0573770492, "pctWeek": 0.0104166667},
+    "Health & Recovery":      {"hours": 14.5, "pctLogged": 0.4754098361, "pctWeek": 0.0863095238},
+    "Low-Leverage / Leaks":   {"hours": 14.0, "pctLogged": 0.4590163934, "pctWeek": 0.0833333333},
+    "Life / Admin":           {"hours": 0.25, "pctLogged": 0.0081967213, "pctWeek": 0.0014880952},
+    "Education/Upskilling":   {"hours": 0.0,  "pctLogged": 0.0,          "pctWeek": 0.0}
+  },
+  "top10Actions": [
+    {"action": "Doomscroll",     "category": "Low-Leverage / Leaks",   "hours": 12.0},
+    {"action": "Sleep",          "category": "Health & Recovery",      "hours": 11.5},
+    {"action": "Ps5",            "category": "Low-Leverage / Leaks",   "hours": 2.0},
+    {"action": "Work",           "category": "High-Leverage / Output", "hours": 1.25},
+    {"action": "Walking/PoGo",   "category": "Health & Recovery",      "hours": 1.25},
+    {"action": "Gym / Climbing", "category": "Health & Recovery",      "hours": 0.75},
+    {"action": "Walk dog",       "category": "Health & Recovery",      "hours": 0.5},
+    {"action": "Meal / Prep",    "category": "Health & Recovery",      "hours": 0.5},
+    {"action": "Create sheets",  "category": "High-Leverage / Output", "hours": 0.25},
+    {"action": "Build / Code",   "category": "High-Leverage / Output", "hours": 0.25}
+  ],
+  "notes": "Errands / Commute (0.25 h) is the 11th action with hours and is excluded from the top 10. Values match the sheet's Dashboard tab as cached on 14 Dec 2026."
+}
