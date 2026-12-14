@@ -40,7 +40,7 @@ CREATE TABLE reflection (
   what_worked TEXT, what_leaked TEXT, one_change TEXT, created_at INTEGER NOT NULL,
   UNIQUE (period, period_start)
 );
-CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL); -- slot_minutes=15, reminder_gap_hours=4
+CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL); -- slot_minutes=15, reminder_gap_hours=4, sleep_window=23:00-07:00
 ```
 
 ## Seed data

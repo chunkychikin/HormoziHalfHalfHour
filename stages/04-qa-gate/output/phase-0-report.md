@@ -11,7 +11,7 @@
 | Screen list | Pass | Plan doc "Screen list" |
 | Open questions answered | Pass | shared/product-spec.md Decisions; plan doc Decisions |
 | Edge cases captured as specs | Pass | 72 spec IDs across specs/*.md, DST/Sydney in TIME-03..05, midnight TIME-06 |
-| Parity fixtures | Pass | Recomputed specs/fixtures/week-2026-12-14-blocks.csv with the seed mapping: all 33 checks in week-2026-12-14-expected.json match (blocks, totals, %, unlogged, category x day, top category, top 10 order) |
+| Parity fixtures | Pass | Recomputed specs/fixtures/week-2026-12-14-blocks.csv with the seed mapping: all 28 checks in week-2026-12-14-expected.json match (blocks, totals, %, unlogged, category x day, top category, top 10 order) |
 | ICM structure | Pass | L0/L1 files, 4 stage contracts with Inputs/Process/Outputs and STOP, no forward references, all referenced paths exist, ~6.7k tokens total |
 | Deferred scope not specified | Pass | Secondary tags, CSV import/export, 30-min reminders appear only in the Deferred list |
 
