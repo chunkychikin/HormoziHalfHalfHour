@@ -1,6 +1,6 @@
 # Reminders (Phase 2)
 
-Sleep window for suppressing reminders: setting sleep_window, default 23:00-07:00 (assumption, owner to confirm). The full sleep schedule is deferred.
+Sleep window for suppressing reminders: setting sleep_window, default 23:00-07:00 (confirmed 15 Dec 2026; user-adjustable later). The full sleep schedule is deferred.
 
 | ID | Rule | Given | When | Then |
 |---|---|---|---|---|
