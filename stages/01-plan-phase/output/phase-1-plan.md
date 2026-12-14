@@ -4,7 +4,7 @@ Scope (shared/roadmap.md): Gradle scaffold building on Android and iOS; core/mod
 Exit: all in-scope CALC, TIME and CAT specs pass; both apps launch to an empty screen.
 Not in Phase 1: any real UI, SQLDelight, notifications, sleep/leak/reflection maths, and everything in the Deferred list.
 
-## Spec IDs in scope (34)
+## Spec IDs in scope (35)
 | Area | IDs | Notes |
 |---|---|---|
 | CALC | 01-15 | All pure maths, including deltas (14) and trend (15) |
