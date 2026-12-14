@@ -14,7 +14,7 @@ Not in Phase 1: any real UI, SQLDelight, notifications, sleep/leak/reflection ma
 ## Tasks
 | # | Task | Module | Spec IDs |
 |---|---|---|---|
-| 1 | Scaffold: KMP project with composeApp (Android + iOS), iosApp, core/model, core/calc, core/data; version catalog; `./gradlew check` runs commonTest | root | exit criterion |
+| 1 | Scaffold: KMP project with composeApp (Android + iOS), iosApp, core/model, core/calc, core/data; version catalog; `./gradlew check` runs commonTest; GitHub Actions workflow for PRs | root, .github | exit criterion |
 | 2 | Domain types: CategoryId, ActionId, Category, Action, TimeBlock (localDate, startMinute, durationMinutes, startInstant, actionId), Settings, WeekStart | core/model | - |
 | 3 | Fixture plumbing: Gradle task generates a Kotlin test source from specs/fixtures/*.csv and *.json, so fixtures have one home | core/calc build | used by CALC, CAT |
 | 4 | Week and day maths: weekOf, weekHours, hoursElapsed, slotsFor(day) with DST, block-to-day assignment, currentSlot | core/calc | TIME-01..08 |
@@ -27,11 +27,11 @@ Not in Phase 1: any real UI, SQLDelight, notifications, sleep/leak/reflection ma
 
 Order: 1, 2, 3, then 4-7 (any order), 8, 9, 10.
 
-## Open questions
-1. **Mac for iOS.** The iOS exit criterion needs Xcode on a Mac. Is one available, or should iOS be built in CI on a macOS runner (slower and uses paid minutes on a private repo)?
-2. **CI.** Proposed: a GitHub Actions workflow running `./gradlew check` on Ubuntu for every PR, with iOS building on the Mac locally. OK?
-3. **Package ID.** Proposed `app.halfhalfhour.tracker` (no personal names).
-4. **Minimum versions.** Proposed Android minSdk 26 (Android 8) and iOS 16.
+## Decisions (approved 15 Dec 2026)
+1. **iOS:** the owner has a Mac with Xcode; iOS is built and launched locally.
+2. **CI:** a GitHub Actions workflow runs `./gradlew check` on Ubuntu for every PR (added in task 1).
+3. **Package ID:** `app.halfhalfhour.tracker`.
+4. **Minimum versions:** Android minSdk 26, iOS 16.
 
 ## Spec gaps found
 - CAT-04 and CAT-05 mix repository and picker behaviour; split as above. No spec change needed if this plan is approved.
