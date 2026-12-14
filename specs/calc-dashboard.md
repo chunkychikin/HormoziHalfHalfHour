@@ -15,7 +15,7 @@ Formulas: shared/dashboard-maths.md. Fixture: fixtures/week-2026-12-14-*.
 | CALC-09 | Top action | fixture week | compute | Doomscroll |
 | CALC-10 | Empty week | no blocks | compute | totals 0, all % 0, top category and top action "-", no exception |
 | CALC-11 | Categories with 0 hours still listed | fixture week | compute | Education/Upskilling row present with 0 |
-| CALC-12 | Totals sum durations, not block counts | synthetic week: 61 blocks of 30 min; and a week mixing 15-min and 30-min blocks (10 x 15 + 4 x 30) | compute | 30.5 h; 4.5 h |
+| CALC-12 | Totals come from stored 15-min block durations; changing the slot-length setting never rewrites history | fixture week (122 blocks of 15 min); then slot_minutes setting changed to another value | compute | 30.5 h before and after; category totals unchanged |
 | CALC-13 | Archived category/action still counted | fixture; archive Ps5 and Leaks | compute | same totals; archived items labelled |
 | CALC-14 | Delta vs last week | last week = fixture, this week = fixture with Doomscroll halved | compute deltas | Leaks -6.0 h; other categories 0 h; pp of logged change for every category |
 | CALC-15 | Trend series | 3 weeks, middle week empty | compute trend | 3 points per category, middle week all 0 |
