@@ -5,15 +5,15 @@ plugins {
 
 // Fixtures have one home: specs/fixtures. This task turns them into Kotlin
 // string constants so common tests on every platform can read them.
-val fixturesDir = rootProject.layout.projectDirectory.dir("specs/fixtures")
 val generateFixtures = tasks.register("generateFixtures") {
+    val src = rootProject.layout.projectDirectory.dir("specs/fixtures")
     val out = layout.buildDirectory.dir("generated/fixtures/kotlin")
-    inputs.dir(fixturesDir)
+    inputs.dir(src)
     outputs.dir(out)
     doLast {
         val dir = out.get().asFile.resolve("app/halfhalfhour/tracker/testing")
         dir.mkdirs()
-        val files = fixturesDir.asFile.listFiles()!!.filter { it.isFile }.sortedBy { it.name }
+        val files = src.asFile.listFiles()!!.filter { it.isFile }.sortedBy { it.name }
         val body = files.joinToString("\n") { f ->
             val name = f.name.substringBeforeLast('.').uppercase().replace(Regex("[^A-Z0-9]"), "_") +
                 "_" + f.extension.uppercase()

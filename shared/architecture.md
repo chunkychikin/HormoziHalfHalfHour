@@ -10,7 +10,9 @@ Kotlin Multiplatform, Compose Multiplatform UI, Koin DI, kotlinx.coroutines/Flow
 | core/calc | Pure functions: dashboard maths, week and DST maths, sleep stats, leak budgets, reminder timing | core/model |
 | core/data | Repository interfaces, in-memory implementations, seed data | core/model |
 | core/db | SQLDelight schema, migrations, repository implementations (end of Phase 2) | core/data |
-| composeApp | Compose UI, ViewModels, Koin wiring, navigation, notifications (expect/actual) | core/* |
+| composeApp | Shared Compose UI, ViewModels, Koin wiring, navigation, notifications (expect/actual); KMP library for Android and iOS | core/* |
+| androidApp | Android application shell: MainActivity, manifest, resources (AGP 9 requires the app outside the KMP module) | composeApp |
+| core/testing | Test-only: fixtures generated from specs/fixtures, seeded store helpers | core/model, core/data |
 | iosApp | Xcode host for the Compose UI | composeApp |
 
 ## Rules
