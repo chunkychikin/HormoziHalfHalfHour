@@ -11,7 +11,7 @@ Kotlin Multiplatform app (Android + iOS) for logging your day in 15-minute block
 | _config/ | Stable rules: coding conventions, definition of done |
 | stages/ | The per-phase workflow: 01 plan, 02 tests, 03 build, 04 QA gate |
 | setup/ | One-time onboarding answers |
-| composeApp/, core/, iosApp/ | App source (created in Phase 1; does not exist yet) |
+| composeApp/, androidApp/, core/, iosApp/ | App source |
 
 ## How to work here
 1. Read CONTEXT.md to find the stage.
