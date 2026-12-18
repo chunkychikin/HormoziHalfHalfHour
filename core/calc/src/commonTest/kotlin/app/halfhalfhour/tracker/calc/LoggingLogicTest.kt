@@ -155,4 +155,35 @@ class LoggingLogicTest {
         assertEquals("Buil", WeekGridBuilder.shortLabel("Build / Code"))
         assertEquals("Walk", WeekGridBuilder.shortLabel("Walk dog"))
     }
+
+    @Test fun labels_and_scroll_lead() {
+        assertEquals("09:15", TimeMath.minuteLabel(9 * 60 + 15))
+        assertEquals("00:00", TimeMath.minuteLabel(0))
+        val r = rows(emptyList(), now = instant(day, 9, 17))
+        assertEquals("09:15", r[DayTimeline.scrollTarget(r)].slot.label)
+        assertEquals("08:30", r[DayTimeline.scrollTarget(r, leadRows = 3)].slot.label)
+        assertEquals(0, DayTimeline.scrollTarget(r, leadRows = 1000))
+        assertTrue(r.first { it.slot.label == "09:00" }.slot.isHourStart)
+    }
+
+    @Test fun shift_time_wraps_midnight() {
+        assertEquals(kotlinx.datetime.LocalTime(0, 15), TimeMath.shiftTime(kotlinx.datetime.LocalTime(23, 45), 30))
+        assertEquals(kotlinx.datetime.LocalTime(23, 45), TimeMath.shiftTime(kotlinx.datetime.LocalTime(0, 15), -30))
+    }
+
+    @Test fun same_as_previous_at_top_of_day_uses_yesterday() {
+        val walk = actionNamed(actions, "Walk dog")
+        val yesterday = LocalDate(2026, 12, 14)
+        val blocks = listOf(block(23, 45, walk, yesterday))
+        val r = rows(blocks)
+        val fallback = DayTimeline.lastActionBefore(blocks, r.first().slot.startInstant, actions)
+        assertEquals(walk.id, DayTimeline.previousAction(r, 0, fallback)?.id)
+    }
+
+    @Test fun week_grid_column_skips_missing_cells() {
+        val weekStart = LocalDate(2026, 9, 28)
+        val grid = WeekGridBuilder.build(weekStart, Sydney, slot, emptyList(), actions, categories, instant(day, 12, 0))
+        assertEquals(TimeMath.slotsFor(LocalDate(2026, 10, 4), Sydney, slot).size, grid.column(6).size)
+        assertEquals(24 * 60 / slot, grid.column(0).size)
+    }
 }

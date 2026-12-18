@@ -1,45 +1,80 @@
 package app.halfhalfhour.tracker
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import app.halfhalfhour.tracker.data.CategoryRepository
-import org.koin.compose.KoinApplication
+import app.halfhalfhour.tracker.data.SettingsRepository
+import app.halfhalfhour.tracker.ui.LogController
+import app.halfhalfhour.tracker.ui.SettingsScreen
+import app.halfhalfhour.tracker.ui.TodayScreen
+import app.halfhalfhour.tracker.ui.WeekScreen
+import app.halfhalfhour.tracker.ui.rememberNow
+import app.halfhalfhour.tracker.ui.rememberTrackerData
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.koin.compose.koinInject
-import org.koin.dsl.koinConfiguration
 
-/** Phase 1 shell: proves the app launches with its dependencies wired. Real screens start in Phase 2. */
-@Composable
-fun App() {
-    KoinApplication(configuration = koinConfiguration { modules(appModule) }) {
-        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-            Surface(Modifier.fillMaxSize()) {
-                HomePlaceholder()
-            }
-        }
-    }
+private enum class Tab(val label: String, val glyph: String) {
+    TODAY("Today", "◷"),
+    WEEK("Week", "▦"),
+    SETTINGS("Settings", "⚙"),
 }
 
+/** Root UI. Call [initKoin] before showing it. */
 @Composable
-private fun HomePlaceholder(categories: CategoryRepository = koinInject()) {
-    val count = categories.allCategories().size
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Half Half Hour Tracker", style = MaterialTheme.typography.headlineSmall)
-        Text("$count categories ready", style = MaterialTheme.typography.bodyMedium)
+fun App() {
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+        val tz: TimeZone = koinInject()
+        val controller: LogController = koinInject()
+        val settingsRepository: SettingsRepository = koinInject()
+        val scheduler: ReminderScheduler = koinInject()
+        val coordinator: ReminderCoordinator = koinInject()
+        val data = rememberTrackerData()
+        val now = rememberNow()
+        var tab by remember { mutableStateOf(Tab.TODAY) }
+        val snackbar = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        val showMessage: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                NavigationBar {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = { tab = t },
+                            icon = { Text(t.glyph, style = MaterialTheme.typography.titleLarge) },
+                            label = { Text(t.label) },
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (tab) {
+                    Tab.TODAY -> TodayScreen(data, now, tz, controller, showMessage)
+                    Tab.WEEK -> WeekScreen(data, now, tz, controller, showMessage)
+                    Tab.SETTINGS -> SettingsScreen(data.settings, tz, settingsRepository, scheduler, coordinator)
+                }
+            }
+        }
     }
 }

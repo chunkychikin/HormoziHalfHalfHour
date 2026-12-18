@@ -5,6 +5,7 @@ import app.halfhalfhour.tracker.model.TimeBlock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.daysUntil
@@ -21,7 +22,13 @@ data class Slot(
     val startMinute: Int,
     val durationMinutes: Int,
     val startInstant: Instant,
-)
+) {
+    /** "HH:mm" start time, for row labels. */
+    val label: String get() = TimeMath.minuteLabel(startMinute)
+
+    /** True on the first slot of each hour, where hour labels go. */
+    val isHourStart: Boolean get() = startMinute % 60 == 0
+}
 
 /** Week, day and slot maths. Days and weeks come from the time zone, never from adding 24 h. */
 object TimeMath {
@@ -79,6 +86,20 @@ object TimeMath {
     fun blockAt(startInstant: Instant, tz: TimeZone, durationMinutes: Int, actionId: ActionId): TimeBlock {
         val local = startInstant.toLocalDateTime(tz)
         return TimeBlock(local.date, local.hour * 60 + local.minute, durationMinutes, startInstant, actionId)
+    }
+
+    /** "HH:mm" for a wall-clock minute of the day. */
+    fun minuteLabel(minuteOfDay: Int): String {
+        val h = minuteOfDay / 60
+        val m = minuteOfDay % 60
+        return h.toString().padStart(2, '0') + ":" + m.toString().padStart(2, '0')
+    }
+
+    /** [time] moved by [minutes], wrapping round midnight. */
+    fun shiftTime(time: LocalTime, minutes: Int): LocalTime {
+        val day = 24 * 60
+        val total = ((time.hour * 60 + time.minute + minutes) % day + day) % day
+        return LocalTime(total / 60, total % 60)
     }
 
     /** Index 0..6 of [date] within the week starting [weekStart], or null when outside it. */

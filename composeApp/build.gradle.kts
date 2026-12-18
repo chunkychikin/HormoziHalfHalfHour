@@ -25,6 +25,7 @@ kotlin {
         target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
+            linkerOpts("-lsqlite3")
         }
     }
 
@@ -42,6 +43,9 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
+        }
+        iosMain.dependencies {
+            implementation(projects.core.db)
         }
     }
 }

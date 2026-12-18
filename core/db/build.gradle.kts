@@ -17,15 +17,13 @@ kotlin {
             api(projects.core.data)
             api(libs.sqldelight.runtime)
         }
-        jvmMain.dependencies {
-            implementation(libs.sqldelight.sqlite.driver)
-        }
         iosMain.dependencies {
             implementation(libs.sqldelight.native.driver)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(projects.core.testing)
+            implementation(libs.sqldelight.sqlite.driver)
         }
     }
 }

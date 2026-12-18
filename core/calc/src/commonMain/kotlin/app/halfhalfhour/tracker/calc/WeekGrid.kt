@@ -8,9 +8,16 @@ import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 
 /** One wall-clock row of the week grid with a cell per day. */
-data class WeekGridRow(val startMinute: Int, val cells: List<TimelineRow?>)
+data class WeekGridRow(val startMinute: Int, val cells: List<TimelineRow?>) {
+    val label: String get() = TimeMath.minuteLabel(startMinute)
+    val isHourStart: Boolean get() = startMinute % 60 == 0
 
-data class WeekGrid(val days: List<LocalDate>, val rows: List<WeekGridRow>)
+}
+
+data class WeekGrid(val days: List<LocalDate>, val rows: List<WeekGridRow>) {
+    /** Every real slot of day [dayIndex], top to bottom. */
+    fun column(dayIndex: Int): List<TimelineRow> = rows.mapNotNull { it.cells[dayIndex] }
+}
 
 object WeekGridBuilder {
     private const val MINUTES_PER_CALENDAR_DAY = 24 * 60

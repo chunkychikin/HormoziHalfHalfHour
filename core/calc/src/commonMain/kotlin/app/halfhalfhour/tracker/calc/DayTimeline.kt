@@ -56,8 +56,18 @@ object DayTimeline {
         }
     }
 
-    /** Index of the current slot, or of the first slot when [now] is not on this day. */
-    fun scrollTarget(rows: List<TimelineRow>): Int = rows.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+    /**
+     * Index to scroll to so the current slot shows with [leadRows] rows of context above it;
+     * the first slot when [now] is not on this day.
+     */
+    fun scrollTarget(rows: List<TimelineRow>, leadRows: Int = 0): Int =
+        (rows.indexOfFirst { it.isCurrent } - leadRows).coerceAtLeast(0)
+
+    /** The action of the latest block that starts before [instant] (for "same as previous" at the top of a day). */
+    fun lastActionBefore(blocks: List<TimeBlock>, instant: Instant, actions: List<Action>): Action? {
+        val id = blocks.filter { it.startInstant < instant }.maxByOrNull { it.startInstant }?.actionId ?: return null
+        return actions.firstOrNull { it.id == id }
+    }
 
     /**
      * The action to use for "same as previous" on the row at [index]: the nearest logged

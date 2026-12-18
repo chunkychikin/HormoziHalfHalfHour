@@ -26,7 +26,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.halfhalfhour.tracker
         PRODUCT_NAME: Half Half Hour Tracker
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
-        OTHER_LDFLAGS: "$(inherited) -framework ComposeApp"
+        OTHER_LDFLAGS: "$(inherited) -framework ComposeApp -lsqlite3"
     preBuildScripts:
       - name: Compile Kotlin Framework
         basedOnDependencyAnalysis: false
