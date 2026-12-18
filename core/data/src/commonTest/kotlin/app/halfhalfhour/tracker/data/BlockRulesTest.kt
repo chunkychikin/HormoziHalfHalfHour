@@ -2,6 +2,7 @@ package app.halfhalfhour.tracker.data
 
 import app.halfhalfhour.tracker.calc.TimeMath
 import app.halfhalfhour.tracker.testing.Fixtures
+import app.halfhalfhour.tracker.testing.ok
 import app.halfhalfhour.tracker.testing.Fixtures.Sydney
 import app.halfhalfhour.tracker.testing.Fixtures.instant
 import kotlinx.datetime.DateTimeUnit
@@ -24,7 +25,7 @@ class BlockRulesTest {
 
     @Test fun TIME_09_time_zone_change_keeps_history() {
         val block = TimeMath.blockAt(instant(day, 9, 0), Sydney, 15, work.id)
-        store.putBlock(block).getOrThrow()
+        store.putBlock(block).ok()
         // The device moves to London: stored blocks keep their local date, time and instant.
         val london = TimeZone.of("Europe/London")
         val stored = blocksToday().single()
@@ -43,8 +44,8 @@ class BlockRulesTest {
 
     @Test fun one_block_per_start_instant() {
         val at = instant(day, 9, 0)
-        store.putBlock(TimeMath.blockAt(at, Sydney, 15, work.id)).getOrThrow()
-        store.putBlock(TimeMath.blockAt(at, Sydney, 15, doom.id)).getOrThrow()
+        store.putBlock(TimeMath.blockAt(at, Sydney, 15, work.id)).ok()
+        store.putBlock(TimeMath.blockAt(at, Sydney, 15, doom.id)).ok()
         assertEquals(listOf(doom.id), blocksToday().map { it.actionId })
     }
 }

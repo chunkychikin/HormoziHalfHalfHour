@@ -3,7 +3,7 @@ package app.halfhalfhour.tracker
 import app.halfhalfhour.tracker.data.ActionRepository
 import app.halfhalfhour.tracker.data.BlockRepository
 import app.halfhalfhour.tracker.data.CategoryRepository
-import app.halfhalfhour.tracker.data.InMemoryTrackerStore
+import app.halfhalfhour.tracker.data.TrackerStore
 import app.halfhalfhour.tracker.data.SettingsRepository
 import kotlinx.datetime.TimeZone
 import org.koin.dsl.binds
@@ -17,7 +17,7 @@ import kotlin.time.Clock
 val appModule = module {
     single<Clock> { Clock.System }
     single<TimeZone> { TimeZone.currentSystemDefault() }
-    single { InMemoryTrackerStore(get()).also { it.seedIfEmpty() } } binds arrayOf(
+    single { TrackerStore(get()).also { it.seedIfEmpty() } } binds arrayOf(
         CategoryRepository::class,
         ActionRepository::class,
         BlockRepository::class,

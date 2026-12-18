@@ -16,18 +16,23 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * In-memory implementation of every repository. Data is lost when the app closes;
- * SQLDelight replaces this at the end of Phase 2 behind the same interfaces.
+ * Implements every repository. Holds a working copy in memory, checks every rule, and writes
+ * each change through to [persistence] (SQLDelight in the app, [NoPersistence] in tests).
  */
-class InMemoryTrackerStore(
+class TrackerStore(
     private val clock: Clock = Clock.System,
+    private val persistence: TrackerPersistence = NoPersistence,
 ) : CategoryRepository, ActionRepository, BlockRepository, SettingsRepository {
 
-    private val categoryState = MutableStateFlow<List<Category>>(emptyList())
-    private val actionState = MutableStateFlow<List<Action>>(emptyList())
-    private val blockState = MutableStateFlow<Map<Instant, TimeBlock>>(emptyMap())
-    private val settingsState = MutableStateFlow(Settings())
-    private var nextId = 1L
+    private val snapshot = persistence.load()
+    private val categoryState = MutableStateFlow(snapshot.categories)
+    private val actionState = MutableStateFlow(snapshot.actions)
+    private val blockState = MutableStateFlow(snapshot.blocks.associateBy { it.startInstant })
+    private val settingsState = MutableStateFlow(snapshot.settings)
+    private var nextId = maxOf(
+        snapshot.categories.maxOfOrNull { it.id.value } ?: 0L,
+        snapshot.actions.maxOfOrNull { it.id.value } ?: 0L,
+    ) + 1
 
     // ---- Categories ----
     override val categories: Flow<List<Category>> = categoryState.asStateFlow()
@@ -38,7 +43,7 @@ class InMemoryTrackerStore(
         if (categoryState.value.any { !it.archived && it.name.equals(clean, ignoreCase = true) }) throw DataError.DuplicateName(clean)
         val priority = (categoryState.value.maxOfOrNull { it.priority } ?: 0) + 1
         Category(CategoryId(nextId++), clean, colorHex, description, isLeak, priority, createdByUser = true)
-            .also { c -> categoryState.update { it + c } }
+            .also { c -> persistence.saveCategory(c); categoryState.update { it + c } }
     }
 
     override fun updateCategory(category: Category): Result<Category> = runCatching {
@@ -48,13 +53,16 @@ class InMemoryTrackerStore(
             throw DataError.DuplicateName(clean)
         }
         val updated = category.copy(name = clean)
+        persistence.saveCategory(updated)
         categoryState.update { list -> list.map { if (it.id == category.id) updated else it } }
         updated
     }
 
     override fun archiveCategory(id: CategoryId): Result<Unit> = runCatching {
         val c = categoryState.value.firstOrNull { it.id == id } ?: throw DataError.NotFound("Category")
-        categoryState.update { list -> list.map { if (it.id == id) c.copy(archived = true) else it } }
+        val archived = c.copy(archived = true)
+        persistence.saveCategory(archived)
+        categoryState.update { list -> list.map { if (it.id == id) archived else it } }
     }
 
     override fun deleteCategory(id: CategoryId): Result<Unit> = runCatching {
@@ -62,6 +70,7 @@ class InMemoryTrackerStore(
         val actionIds = actionState.value.filter { it.categoryId == id }.map { it.id }.toSet()
         if (blockState.value.values.any { it.actionId in actionIds }) throw DataError.HasHistory(c.name)
         if (actionIds.isNotEmpty()) throw DataError.Invalid("Move or delete the actions in \"${c.name}\" first")
+        persistence.deleteCategory(id)
         categoryState.update { list -> list.filterNot { it.id == id } }
     }
 
@@ -82,7 +91,7 @@ class InMemoryTrackerStore(
         if (actionState.value.any { !it.archived && it.name.equals(clean, ignoreCase = true) }) throw DataError.DuplicateName(clean)
         val priority = (actionState.value.filter { it.categoryId == categoryId }.maxOfOrNull { it.priority } ?: 0) + 1
         Action(ActionId(nextId++), clean, categoryId, isSleep, priority = priority, createdByUser = true)
-            .also { a -> actionState.update { it + a } }
+            .also { a -> persistence.saveAction(a); actionState.update { it + a } }
     }
 
     override fun updateAction(action: Action): Result<Action> = runCatching {
@@ -93,18 +102,22 @@ class InMemoryTrackerStore(
             throw DataError.DuplicateName(clean)
         }
         val updated = action.copy(name = clean)
+        persistence.saveAction(updated)
         actionState.update { list -> list.map { if (it.id == action.id) updated else it } }
         updated
     }
 
     override fun archiveAction(id: ActionId): Result<Unit> = runCatching {
         val a = actionState.value.firstOrNull { it.id == id } ?: throw DataError.NotFound("Action")
-        actionState.update { list -> list.map { if (it.id == id) a.copy(archived = true) else it } }
+        val archived = a.copy(archived = true)
+        persistence.saveAction(archived)
+        actionState.update { list -> list.map { if (it.id == id) archived else it } }
     }
 
     override fun deleteAction(id: ActionId): Result<Unit> = runCatching {
         val a = actionState.value.firstOrNull { it.id == id } ?: throw DataError.NotFound("Action")
         if (blockState.value.values.any { it.actionId == id }) throw DataError.HasHistory(a.name)
+        persistence.deleteAction(id)
         actionState.update { list -> list.filterNot { it.id == id } }
     }
 
@@ -117,19 +130,34 @@ class InMemoryTrackerStore(
     override fun putBlock(block: TimeBlock): Result<TimeBlock> = runCatching {
         if (block.startInstant > clock.now()) throw DataError.FutureBlock()
         if (actionState.value.none { it.id == block.actionId }) throw DataError.NotFound("Action")
+        persistence.saveBlock(block, clock.now())
         blockState.update { it + (block.startInstant to block) }
         block
     }
 
+    fun hasBlockAt(startInstant: Instant): Boolean = startInstant in blockState.value
+
     override fun clearBlock(startInstant: Instant): Result<Unit> = runCatching {
         if (startInstant !in blockState.value) throw DataError.NotFound("Block")
+        persistence.deleteBlock(startInstant)
         blockState.update { it - startInstant }
     }
 
     // ---- Settings ----
     override val settings: Flow<Settings> = settingsState.asStateFlow()
     override fun currentSettings(): Settings = settingsState.value
-    override fun updateSettings(settings: Settings) { settingsState.value = settings }
+    override fun updateSettings(settings: Settings) {
+        persistence.saveSettings(settings)
+        settingsState.value = settings
+    }
+
+    /** Runs several changes as one save, e.g. a range fill. Memory is updated as each change succeeds. */
+    fun <T> batch(body: () -> T): T {
+        var result: T? = null
+        persistence.transaction { result = body() }
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
 
     // ---- Seeding ----
     /** Loads [seed] only when the store has no categories yet. Returns true if it seeded. */
@@ -143,6 +171,10 @@ class InMemoryTrackerStore(
             sc.actions.forEachIndexed { ai, sa ->
                 acts += Action(ActionId(nextId++), sa.name, cat.id, isSleep = sa.isSleep, priority = ai + 1)
             }
+        }
+        persistence.transaction {
+            cats.forEach(persistence::saveCategory)
+            acts.forEach(persistence::saveAction)
         }
         categoryState.value = cats
         actionState.value = acts
