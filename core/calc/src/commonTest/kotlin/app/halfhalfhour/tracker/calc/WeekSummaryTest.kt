@@ -2,6 +2,7 @@ package app.halfhalfhour.tracker.calc
 
 import app.halfhalfhour.tracker.model.Settings
 import app.halfhalfhour.tracker.testing.Fixtures
+import app.halfhalfhour.tracker.testing.ok
 import app.halfhalfhour.tracker.testing.Fixtures.Sydney
 import app.halfhalfhour.tracker.testing.Fixtures.WeekStart
 import app.halfhalfhour.tracker.testing.Fixtures.instant
@@ -115,8 +116,8 @@ class WeekSummaryTest {
         val before = summary()
         val ps5 = Fixtures.actionNamed(actions, "Ps5")
         val leaks = Fixtures.categoryNamed(categories, "Low-Leverage / Leaks")
-        store.archiveAction(ps5.id).getOrThrow()
-        store.archiveCategory(leaks.id).getOrThrow()
+        store.archiveAction(ps5.id).ok()
+        store.archiveCategory(leaks.id).ok()
         val after = WeekSummaryCalculator.summarize(WeekStart, blocks, store.allCategories(), store.allActions(), weekEnd, Sydney)
         close(before.totalHours, after.totalHours)
         val leakRow = after.categoryRows.single { it.category.id == leaks.id }

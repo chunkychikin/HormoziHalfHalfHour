@@ -31,6 +31,8 @@ android {
 
 dependencies {
     implementation(projects.composeApp)
+    implementation(projects.core.db)
+    implementation(libs.sqldelight.android.driver)
     implementation(libs.androidx.activity.compose)
     implementation(libs.koin.android)
 }

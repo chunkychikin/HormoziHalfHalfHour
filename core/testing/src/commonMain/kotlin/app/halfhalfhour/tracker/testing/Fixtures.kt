@@ -1,6 +1,6 @@
 package app.halfhalfhour.tracker.testing
 
-import app.halfhalfhour.tracker.data.InMemoryTrackerStore
+import app.halfhalfhour.tracker.data.TrackerStore
 import app.halfhalfhour.tracker.model.Action
 import app.halfhalfhour.tracker.model.Category
 import app.halfhalfhour.tracker.model.TimeBlock
@@ -31,8 +31,8 @@ object Fixtures {
     }
 
     /** A seeded store whose clock is fixed at [now]. */
-    fun seededStore(now: Instant = instant(LocalDate(2026, 12, 21), 0, 0)): InMemoryTrackerStore =
-        InMemoryTrackerStore(fixedClock(now)).also { it.seedIfEmpty() }
+    fun seededStore(now: Instant = instant(LocalDate(2026, 12, 21), 0, 0)): TrackerStore =
+        TrackerStore(fixedClock(now)).also { it.seedIfEmpty() }
 
     fun actionNamed(actions: List<Action>, name: String): Action = actions.first { it.name == name }
 
@@ -64,4 +64,9 @@ object Fixtures {
     val expected: JsonObject by lazy {
         Json.parseToJsonElement(FixtureFiles.WEEK_2026_12_14_EXPECTED_JSON).jsonObject
     }
+}
+
+/** Fails the test if the result is a failure; for calls whose value the test doesn't need. */
+fun Result<*>.ok() {
+    val _ = getOrThrow()
 }
