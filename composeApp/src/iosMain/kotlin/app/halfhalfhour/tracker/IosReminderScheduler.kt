@@ -67,8 +67,8 @@ class IosReminderScheduler : ReminderScheduler {
     private fun add(id: String, at: Instant) {
         val seconds = (at - Clock.System.now()).inWholeSeconds.coerceAtLeast(1).toDouble()
         val content = UNMutableNotificationContent().apply {
-            title = ReminderText.TITLE
-            body = ReminderText.BODY
+            setTitle(ReminderText.TITLE)
+            setBody(ReminderText.BODY)
         }
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds, repeats = false)
         center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, trigger), withCompletionHandler = null)
