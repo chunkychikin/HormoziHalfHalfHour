@@ -13,7 +13,7 @@ Not in Phase 2: dashboard, sleep panel, reflection, leak plans, category managem
 ## Tasks
 | # | Task | Module | Spec IDs |
 |---|---|---|---|
-| 1 | Navigation shell: bottom tabs Today, Week, Dashboard (placeholder), Reflect (placeholder); deep link to a date and slot | composeApp | LOG-01 |
+| 1 | Navigation shell: bottom tabs Today, Week, Settings; opening from a reminder lands on Today at the current slot | composeApp | LOG-01 |
 | 2 | Day timeline model: slots for a day joined with blocks, category colours, current slot; pure and tested | core/calc | LOG-01, LOG-08 |
 | 3 | Picker model: favourites, then recent, then categories by priority; search; archived hidden; pure and tested | core/calc | LOG-06, LOG-07 |
 | 4 | Logging use cases: log one, replace, range fill, same-as-previous, clear (ViewModel + repository) | composeApp, core/data | LOG-02..05, LOG-08 |
@@ -33,9 +33,10 @@ Order: 2, 3, 8 (pure logic first), then 4, 1, 5, 6, 7, 9, 10, 11.
 - Screens: a small set of Compose UI tests on Android for LOG-01, 02, 04; iOS checked by hand on the Mac.
 - LOG-10 runs against SQLDelight's JVM driver in tests and by hand on both devices.
 
-## Open questions
-1. **Recent list size.** Proposed: 5 most recent actions.
-2. **Range selection gesture.** Proposed: long-press a block, then drag; on release the picker opens for the whole range.
-3. **Reminder mechanism.** Proposed: no background polling. Each save schedules one notification for last entry + 4 h, moved to 07:00 if it falls in the sleep window. Uses exact alarms on Android only if granted, otherwise an inexact alarm within about 10 minutes.
-4. **Week grid on a phone.** 7 x 96 cells is dense. Proposed: show it with each day as a thin column and the selected day expanded; landscape shows all seven evenly.
-5. **Placeholder tabs.** Proposed: Dashboard and Reflect tabs appear now with "coming soon", so navigation does not change later.
+## Decisions (18 Dec 2026)
+The owner asked for the open questions to be settled by a UX design assessment; see phase-2-design-decisions.md.
+1. Recent list: 5 actions in one chip row.
+2. Range select: long-press, then drag or tap to extend (meets WCAG 2.2 SC 2.5.7).
+3. Reminders: one local notification rescheduled on every save; inexact alarm on Android.
+4. Week grid: full 7-column grid, 24 dp rows, short labels at run starts.
+5. Tabs: Today, Week and Settings now; Dashboard and Reflect added in their phases.
