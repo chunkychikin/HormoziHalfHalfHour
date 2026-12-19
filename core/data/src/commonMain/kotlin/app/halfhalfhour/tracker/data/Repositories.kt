@@ -44,3 +44,11 @@ interface SettingsRepository {
     fun currentSettings(): Settings
     fun updateSettings(settings: Settings)
 }
+
+interface SleepRatingRepository {
+    /** Sleep quality 1-5 by wake date. */
+    val sleepRatings: Flow<Map<LocalDate, Int>>
+    fun currentSleepRatings(): Map<LocalDate, Int>
+    /** Sets the rating for a night, or clears it with null. */
+    fun rateSleep(wakeDate: LocalDate, quality: Int?): Result<Unit>
+}

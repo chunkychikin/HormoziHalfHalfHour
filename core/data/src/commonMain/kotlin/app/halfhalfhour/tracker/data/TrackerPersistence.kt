@@ -6,6 +6,7 @@ import app.halfhalfhour.tracker.model.Category
 import app.halfhalfhour.tracker.model.CategoryId
 import app.halfhalfhour.tracker.model.Settings
 import app.halfhalfhour.tracker.model.TimeBlock
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** Everything the store holds, as read back from storage. */
@@ -14,6 +15,8 @@ data class TrackerSnapshot(
     val actions: List<Action>,
     val blocks: List<TimeBlock>,
     val settings: Settings,
+    /** Sleep quality 1-5 by wake date; unrated nights are absent. */
+    val sleepRatings: Map<LocalDate, Int> = emptyMap(),
 )
 
 /**
@@ -29,6 +32,8 @@ interface TrackerPersistence {
     fun saveBlock(block: TimeBlock, updatedAt: Instant)
     fun deleteBlock(startInstant: Instant)
     fun saveSettings(settings: Settings)
+    /** Saves a rating, or removes it when [quality] is null. */
+    fun saveSleepRating(wakeDate: LocalDate, quality: Int?)
     /** Runs [body] as one unit, so a seed or a range fill is saved whole or not at all. */
     fun transaction(body: () -> Unit) = body()
 }
@@ -43,4 +48,5 @@ object NoPersistence : TrackerPersistence {
     override fun saveBlock(block: TimeBlock, updatedAt: Instant) = Unit
     override fun deleteBlock(startInstant: Instant) = Unit
     override fun saveSettings(settings: Settings) = Unit
+    override fun saveSleepRating(wakeDate: LocalDate, quality: Int?) = Unit
 }

@@ -43,6 +43,7 @@ class SqlPersistenceTest {
         val doom = first.allActions().first { it.name == "Doomscroll" }
         first.updateAction(doom.copy(isFavourite = true)).ok()
         first.archiveAction(first.allActions().first { it.name == "Ps5" }.id).ok()
+        first.rateSleep(day, 3).ok()
         first.updateSettings(Settings(reminderGapHours = 3, sleepWindowStart = LocalTime(22, 30), sleepWindowEnd = LocalTime(6, 45)))
 
         val second = open()
@@ -53,6 +54,7 @@ class SqlPersistenceTest {
         assertEquals(today(first), today(second))
         assertEquals(7, today(second).size)
         assertEquals(first.currentSettings(), second.currentSettings())
+        assertEquals(mapOf(day to 3), second.currentSleepRatings())
         val added = second.addAction("Guitar", second.allCategories().first().id).getOrThrow()
         assertTrue(first.allActions().none { it.id == added.id })
     }

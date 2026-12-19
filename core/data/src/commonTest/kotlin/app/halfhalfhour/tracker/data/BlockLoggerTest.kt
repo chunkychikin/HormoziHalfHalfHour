@@ -95,9 +95,10 @@ class RecordingPersistence : TrackerPersistence {
     val actions = linkedMapOf<ActionId, Action>()
     val blocks = linkedMapOf<Instant, TimeBlock>()
     var settings = Settings()
+    val ratings = linkedMapOf<LocalDate, Int>()
     val transactions = mutableListOf<Unit>()
 
-    override fun load() = TrackerSnapshot(categories.values.toList(), actions.values.toList(), blocks.values.toList(), settings)
+    override fun load() = TrackerSnapshot(categories.values.toList(), actions.values.toList(), blocks.values.toList(), settings, ratings.toMap())
     override fun saveCategory(category: Category) { categories[category.id] = category }
     override fun deleteCategory(id: CategoryId) { categories.remove(id) }
     override fun saveAction(action: Action) { actions[action.id] = action }
@@ -105,5 +106,20 @@ class RecordingPersistence : TrackerPersistence {
     override fun saveBlock(block: TimeBlock, updatedAt: Instant) { blocks[block.startInstant] = block }
     override fun deleteBlock(startInstant: Instant) { blocks.remove(startInstant) }
     override fun saveSettings(settings: Settings) { this.settings = settings }
+    override fun saveSleepRating(wakeDate: LocalDate, quality: Int?) { if (quality == null) ratings.remove(wakeDate) else ratings[wakeDate] = quality }
     override fun transaction(body: () -> Unit) { transactions += Unit; body() }
+}
+
+class SleepRatingTest {
+    private val day = LocalDate(2026, 12, 15)
+    private val disk = RecordingPersistence()
+    private val store = TrackerStore(Fixtures.fixedClock(instant(day, 9, 0)), disk)
+
+    @Test fun SLEEP_06_rating_is_optional_and_reloads() {
+        store.rateSleep(day, 4).getOrThrow()
+        assertEquals(mapOf(day to 4), TrackerStore(Fixtures.fixedClock(instant(day, 9, 0)), disk).currentSleepRatings())
+        store.rateSleep(day, null).getOrThrow()
+        assertTrue(store.currentSleepRatings().isEmpty())
+        assertIs<DataError.Invalid>(store.rateSleep(day, 6).exceptionOrNull())
+    }
 }
