@@ -22,13 +22,14 @@ import kotlin.time.Instant
 class TrackerStore(
     private val clock: Clock = Clock.System,
     private val persistence: TrackerPersistence = NoPersistence,
-) : CategoryRepository, ActionRepository, BlockRepository, SettingsRepository {
+) : CategoryRepository, ActionRepository, BlockRepository, SettingsRepository, SleepRatingRepository {
 
     private val snapshot = persistence.load()
     private val categoryState = MutableStateFlow(snapshot.categories)
     private val actionState = MutableStateFlow(snapshot.actions)
     private val blockState = MutableStateFlow(snapshot.blocks.associateBy { it.startInstant })
     private val settingsState = MutableStateFlow(snapshot.settings)
+    private val ratingState = MutableStateFlow(snapshot.sleepRatings)
     private var nextId = maxOf(
         snapshot.categories.maxOfOrNull { it.id.value } ?: 0L,
         snapshot.actions.maxOfOrNull { it.id.value } ?: 0L,
@@ -151,6 +152,16 @@ class TrackerStore(
         settingsState.value = settings
     }
 
+    // ---- Sleep ratings ----
+    override val sleepRatings: Flow<Map<LocalDate, Int>> = ratingState.asStateFlow()
+    override fun currentSleepRatings(): Map<LocalDate, Int> = ratingState.value
+
+    override fun rateSleep(wakeDate: LocalDate, quality: Int?): Result<Unit> = runCatching {
+        if (quality != null && quality !in SLEEP_QUALITY) throw DataError.Invalid("Rating must be ${SLEEP_QUALITY.first}-${SLEEP_QUALITY.last}")
+        persistence.saveSleepRating(wakeDate, quality)
+        ratingState.update { if (quality == null) it - wakeDate else it + (wakeDate to quality) }
+    }
+
     /** Runs several changes as one save, e.g. a range fill. Memory is updated as each change succeeds. */
     fun <T> batch(body: () -> T): T {
         var result: T? = null
@@ -179,6 +190,10 @@ class TrackerStore(
         categoryState.value = cats
         actionState.value = acts
         return true
+    }
+
+    companion object {
+        val SLEEP_QUALITY: IntRange = 1..5
     }
 
     private fun cleanName(name: String): String {

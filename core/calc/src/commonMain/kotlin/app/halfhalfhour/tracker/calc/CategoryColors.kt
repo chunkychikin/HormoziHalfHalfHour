@@ -10,6 +10,9 @@ data class ColorPair(val fillHex: String, val textHex: String) {
 
 data class CategoryPalette(val light: ColorPair, val dark: ColorPair)
 
+/** Chart mark colours for a category: at least 3:1 against the chart background (WCAG SC 1.4.11). */
+data class ChartPalette(val light: String, val dark: String)
+
 /** Derives accessible fills from a category's base colour (WCAG 2 contrast). */
 object CategoryColors {
     const val MIN_TEXT_CONTRAST: Double = 4.5
@@ -23,6 +26,29 @@ object CategoryColors {
         val light = accessible(base)
         val dark = accessible(mix(base, Rgb(0.0, 0.0, 0.0), DARK_MIX))
         return CategoryPalette(light, dark)
+    }
+
+    const val MIN_GRAPHIC_CONTRAST: Double = 3.0
+    const val LIGHT_BACKGROUND: String = "#FFFBFE"
+    const val DARK_BACKGROUND: String = "#1C1B1F"
+
+    /** Slice, bar and line colours: the base hue, darkened (light theme) or lightened (dark theme) until it stands out. */
+    fun chart(baseHex: String): ChartPalette {
+        val base = parse(baseHex)
+        return ChartPalette(
+            light = towards(base, Rgb(0.0, 0.0, 0.0), LIGHT_BACKGROUND),
+            dark = towards(base, Rgb(1.0, 1.0, 1.0), DARK_BACKGROUND),
+        )
+    }
+
+    private fun towards(start: Rgb, target: Rgb, backgroundHex: String): String {
+        var c = start
+        repeat((1 / STEP).toInt() + 1) {
+            val hex = format(c)
+            if (contrastRatio(hex, backgroundHex) >= MIN_GRAPHIC_CONTRAST) return hex
+            c = mix(c, target, STEP * 2)
+        }
+        return format(c)
     }
 
     fun contrastRatio(aHex: String, bHex: String): Double {

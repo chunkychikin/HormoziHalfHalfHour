@@ -99,3 +99,12 @@ SELECT * FROM setting;
 
 upsertSetting:
 INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?);
+
+allSleepRatings:
+SELECT * FROM sleep_rating WHERE quality IS NOT NULL;
+
+upsertSleepRating:
+INSERT OR REPLACE INTO sleep_rating (wake_date, quality, note) VALUES (?, ?, NULL);
+
+deleteSleepRating:
+DELETE FROM sleep_rating WHERE wake_date = ?;

@@ -30,7 +30,12 @@ class SqlPersistence(driver: SqlDriver) : TrackerPersistence {
             )
         },
         settings = settingsFrom(q.allSettings().executeAsList().associate { it.key to it.value_ }),
+        sleepRatings = q.allSleepRatings().executeAsList().associate { LocalDate.parse(it.wake_date) to it.quality.toInt() },
     )
+
+    override fun saveSleepRating(wakeDate: LocalDate, quality: Int?) {
+        val _ = if (quality == null) q.deleteSleepRating(wakeDate.toString()) else q.upsertSleepRating(wakeDate.toString(), quality.toLong())
+    }
 
     override fun saveCategory(category: Category) {
         val _ = q.upsertCategory(
