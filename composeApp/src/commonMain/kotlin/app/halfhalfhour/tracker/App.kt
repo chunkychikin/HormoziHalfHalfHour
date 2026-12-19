@@ -21,6 +21,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.halfhalfhour.tracker.data.SettingsRepository
+import app.halfhalfhour.tracker.data.SleepRatingRepository
+import app.halfhalfhour.tracker.ui.DashboardScreen
+import androidx.compose.runtime.collectAsState
 import app.halfhalfhour.tracker.ui.LogController
 import app.halfhalfhour.tracker.ui.SettingsScreen
 import app.halfhalfhour.tracker.ui.TodayScreen
@@ -34,6 +37,7 @@ import org.koin.compose.koinInject
 private enum class Tab(val label: String, val glyph: String) {
     TODAY("Today", "◷"),
     WEEK("Week", "▦"),
+    DASHBOARD("Dashboard", "◔"),
     SETTINGS("Settings", "⚙"),
 }
 
@@ -46,6 +50,8 @@ fun App() {
         val settingsRepository: SettingsRepository = koinInject()
         val scheduler: ReminderScheduler = koinInject()
         val coordinator: ReminderCoordinator = koinInject()
+        val sleepRepository: SleepRatingRepository = koinInject()
+        val ratings by sleepRepository.sleepRatings.collectAsState(sleepRepository.currentSleepRatings())
         val data = rememberTrackerData()
         val now = rememberNow()
         var tab by remember { mutableStateOf(Tab.TODAY) }
@@ -72,6 +78,7 @@ fun App() {
                 when (tab) {
                     Tab.TODAY -> TodayScreen(data, now, tz, controller, showMessage)
                     Tab.WEEK -> WeekScreen(data, now, tz, controller, showMessage)
+                    Tab.DASHBOARD -> DashboardScreen(data, ratings, now, tz, sleepRepository, showMessage)
                     Tab.SETTINGS -> SettingsScreen(data.settings, tz, settingsRepository, scheduler, coordinator)
                 }
             }

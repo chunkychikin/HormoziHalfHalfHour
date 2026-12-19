@@ -61,6 +61,8 @@ class DashboardTest {
         assertTrue(bars.drop(2).all { it.totalHours == 0.0 && it.segments.isEmpty() })
         close(bars[0].totalHours, bars[0].segments.sumOf { it.hours })
         assertEquals(4, bars[0].segments.size)
+        close(1.0, bars[0].segments.sumOf { it.heightFraction })
+        close(8.75 / 21.75, bars[1].segments.sumOf { it.heightFraction })
     }
 
     @Test fun DASH_05_deltas_formatted_with_sign() {
@@ -88,6 +90,7 @@ class DashboardTest {
         close(14.5, chart.maxHours)
         val health = chart.series.first { it.category.name == "Health & Recovery" }
         assertEquals(listOf(14.5, 0.0, 0.0), health.hours)
+        assertEquals(listOf(1.0, 0.0, 0.0), health.fractions)
     }
 
     @Test fun DASH_07_chart_colours_stand_out_in_both_themes() {

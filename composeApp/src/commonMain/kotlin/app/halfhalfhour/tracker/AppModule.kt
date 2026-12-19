@@ -5,6 +5,7 @@ import app.halfhalfhour.tracker.data.BlockLogger
 import app.halfhalfhour.tracker.data.BlockRepository
 import app.halfhalfhour.tracker.data.CategoryRepository
 import app.halfhalfhour.tracker.data.SettingsRepository
+import app.halfhalfhour.tracker.data.SleepRatingRepository
 import app.halfhalfhour.tracker.data.TrackerPersistence
 import app.halfhalfhour.tracker.data.TrackerStore
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,7 @@ val appModule = module {
         ActionRepository::class,
         BlockRepository::class,
         SettingsRepository::class,
+        SleepRatingRepository::class,
     )
     single { BlockLogger(get()) { TimeZone.currentSystemDefault() } }
     single { ReminderCoordinator(get(), get(), get(), get()) }

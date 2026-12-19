@@ -10,12 +10,14 @@ import kotlinx.datetime.minus
 /** One slice of the category donut. [startFraction] and [fraction] are shares of the full circle. */
 data class DonutSlice(val category: Category, val hours: Double, val startFraction: Double, val fraction: Double)
 
-data class BarSegment(val category: Category, val hours: Double)
+/** [heightFraction] is this segment's height relative to the tallest bar of the week. */
+data class BarSegment(val category: Category, val hours: Double, val heightFraction: Double)
 
 /** One day's stacked bar. [heightFraction] is the bar's height relative to the tallest bar of the week. */
 data class DayBar(val date: LocalDate, val totalHours: Double, val heightFraction: Double, val segments: List<BarSegment>)
 
-data class TrendSeries(val category: Category, val hours: List<Double>)
+/** [fractions] are the weekly hours relative to the chart's highest point (0 when nothing is logged). */
+data class TrendSeries(val category: Category, val hours: List<Double>, val fractions: List<Double>)
 
 /** Line chart data: one series per category, one point per week. [maxHours] scales the y axis. */
 data class TrendChart(val weeks: List<LocalDate>, val series: List<TrendSeries>, val maxHours: Double)
@@ -57,7 +59,9 @@ object DashboardModels {
                 date = date,
                 totalHours = total,
                 heightFraction = if (tallest > 0.0) total / tallest else 0.0,
-                segments = summary.categoryRows.filter { it.hoursByDay[d] > 0.0 }.map { BarSegment(it.category, it.hoursByDay[d]) },
+                segments = summary.categoryRows.filter { it.hoursByDay[d] > 0.0 }.map {
+                    BarSegment(it.category, it.hoursByDay[d], it.hoursByDay[d] / tallest)
+                },
             )
         }
     }
@@ -65,10 +69,9 @@ object DashboardModels {
     /** A line per category over [points], oldest week first (DASH-06). */
     fun trend(points: List<TrendPoint>, categories: List<Category>): TrendChart {
         val ordered = points.sortedBy { it.weekStart }
-        val series = categories.sortedBy { it.priority }.map { c ->
-            TrendSeries(c, ordered.map { it.hoursByCategory[c.id] ?: 0.0 })
-        }
-        val max = series.flatMap { it.hours }.maxOrNull() ?: 0.0
+        val hours = categories.sortedBy { it.priority }.map { c -> c to ordered.map { it.hoursByCategory[c.id] ?: 0.0 } }
+        val max = hours.flatMap { it.second }.maxOrNull() ?: 0.0
+        val series = hours.map { (c, h) -> TrendSeries(c, h, h.map { if (max > 0.0) it / max else 0.0 }) }
         return TrendChart(ordered.map { it.weekStart }, series, max)
     }
 

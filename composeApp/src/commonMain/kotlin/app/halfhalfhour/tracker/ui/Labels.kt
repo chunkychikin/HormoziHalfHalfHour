@@ -21,5 +21,7 @@ object Labels {
         return "${day(local.date)}, $time"
     }
 
+    fun time(t: kotlinx.datetime.LocalTime): String = t.toString().take(5)
+
     fun blocks(count: Int): String = if (count == 1) "1 block" else "$count blocks"
 }
