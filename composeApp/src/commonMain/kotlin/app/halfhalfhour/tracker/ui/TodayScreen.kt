@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -47,15 +50,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.halfhalfhour.tracker.calc.DayTimeline
+import app.halfhalfhour.tracker.calc.TimeMath
 import app.halfhalfhour.tracker.calc.TimelineRow
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 private const val CONTEXT_ROWS_ABOVE_NOW = 3
 
@@ -128,10 +133,10 @@ fun TodayScreen(
         val first = selected.first()
         val firstIndex = rows.indexOf(first)
         val fallback = remember(data, date) { DayTimeline.lastActionBefore(data.blocks, rows.first().slot.startInstant, data.actions) }
-        val title = if (selected.size == 1) "${first.slot.label}: what were you doing?" else "${Labels.blocks(selected.size)} from ${first.slot.label}"
+        val range = TimeMath.rangeLabel(first.slot, selected.last().slot, tz)
         ActionPickerSheet(
             data = data,
-            title = title,
+            time = if (selected.size == 1) range else "$range, ${Labels.blocks(selected.size)}",
             previous = DayTimeline.previousAction(rows, firstIndex, fallback),
             canClear = selected.any { it.block != null },
             onPick = { action ->
@@ -152,14 +157,20 @@ fun TodayScreen(
 @Composable
 private fun DayHeader(date: LocalDate, today: LocalDate, onDate: (LocalDate) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { onDate(date.minus(1, DateTimeUnit.DAY)) }) { Text("‹ Prev") }
+        TextButton(onClick = { onDate(date.minus(1, DateTimeUnit.DAY)) }) {
+                Icon(Icons.Previous, contentDescription = null)
+                Text("Prev")
+            }
         Text(
             if (date == today) "Today, ${Labels.day(date)}" else Labels.day(date),
             Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
         )
         if (date != today) TextButton(onClick = { onDate(today) }) { Text("Today") }
-        TextButton(onClick = { onDate(date.plus(1, DateTimeUnit.DAY)) }, enabled = date < today) { Text("Next ›") }
+        TextButton(onClick = { onDate(date.plus(1, DateTimeUnit.DAY)) }, enabled = date < today) {
+                Text("Next")
+                Icon(Icons.Next, contentDescription = null)
+            }
     }
 }
 
@@ -224,7 +235,9 @@ private fun SlotRow(row: TimelineRow, isSelected: Boolean, onTap: () -> Unit, on
     ) {
         Text(
             row.slot.label,
-            Modifier.width(52.dp),
+            // Grows with the text size, so large text still fits on one line.
+            Modifier.width(with(LocalDensity.current) { 52.sp.toDp() }),
+            softWrap = false,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (row.slot.isHourStart) FontWeight.Bold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +264,7 @@ private fun SlotRow(row: TimelineRow, isSelected: Boolean, onTap: () -> Unit, on
                 if (row.isCurrent) Text("Now", style = MaterialTheme.typography.labelSmall, color = colors?.text ?: MaterialTheme.colorScheme.primary)
                 if (isSelected) {
                     Spacer(Modifier.width(8.dp))
-                    Text("✓", color = colors?.text ?: MaterialTheme.colorScheme.tertiary)
+                    Icon(Icons.Check, contentDescription = null, Modifier.size(18.dp), tint = colors?.text ?: MaterialTheme.colorScheme.tertiary)
                 }
             }
         }

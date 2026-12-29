@@ -9,7 +9,7 @@ data class ArchivedCategory(val category: Category, val canDelete: Boolean)
 
 data class ArchivedAction(val action: Action, val canDelete: Boolean)
 
-/** What the Edit options screen shows. Unlike the picker, categories without actions are listed. */
+/** What the Edit actions screen shows. Unlike the picker, categories without actions are listed. */
 data class EditOptionsContent(
     val groups: List<PickerGroup>,
     val archivedCategories: List<ArchivedCategory>,

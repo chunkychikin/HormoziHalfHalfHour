@@ -42,6 +42,12 @@ object TimeMath {
     fun weekDays(weekStart: LocalDate): List<LocalDate> =
         (0 until DAYS_PER_WEEK).map { weekStart.plus(it, DateTimeUnit.DAY) }
 
+    /** "06:15 to 06:30": from the start of [first] to the end of [last] by the wall clock. */
+    fun rangeLabel(first: Slot, last: Slot, tz: TimeZone): String {
+        val end = (last.startInstant + last.durationMinutes.minutes).toLocalDateTime(tz).time
+        return "${first.label} to ${minuteLabel(end.hour * 60 + end.minute)}"
+    }
+
     fun dayStart(date: LocalDate, tz: TimeZone): Instant = date.atStartOfDayIn(tz)
 
     fun dayLength(date: LocalDate, tz: TimeZone): Duration =

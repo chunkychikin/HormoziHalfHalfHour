@@ -31,24 +31,41 @@ class DashboardTest {
     }
 
     @Test fun DASH_02_headline_figures_format_like_the_sheet() {
-        assertEquals("30.5 h", Format.hours(summary.totalHours))
+        assertEquals("30 h 30 min", Format.hours(summary.totalHours))
         assertEquals("18.2%", Format.percent(summary.pctOfWeekLogged))
-        assertEquals("137.5 h", Format.hours(summary.unloggedHours))
+        assertEquals("137 h 30 min", Format.hours(summary.unloggedHours))
         assertEquals("Health & Recovery", summary.topCategory?.name)
         assertEquals("Doomscroll", summary.topAction?.name)
     }
 
-    @Test fun DASH_03_donut_has_4_slices_and_zero_category_only_in_legend() {
-        val slices = DashboardModels.donut(summary)
-        assertEquals(4, slices.size)
-        assertTrue(slices.none { it.category.name == "Education/Upskilling" })
-        assertTrue(summary.categoryRows.any { it.category.name == "Education/Upskilling" && it.totalHours == 0.0 })
-        close(1.0, slices.sumOf { it.fraction })
-        close(0.0, slices.first().startFraction)
-        close(slices[0].fraction, slices[1].startFraction)
-        assertEquals(listOf("1.75 h", "14.5 h", "14 h", "0.25 h"), slices.map { Format.hours(it.hours) })
+    @Test fun DASH_02_percentages_shown_together_share_a_basis() {
+        val tuesday = WeekSummaryCalculator.summarize(WeekStart, blocks, categories, actions, instant(LocalDate(2026, 12, 15), 12, 0), Sydney)
+        close(30.5 / 36.0, tuesday.pctOfElapsedLogged)
+        close(1.0, tuesday.pctOfElapsedLogged + tuesday.unloggedHours / tuesday.hoursElapsed)
+        assertTrue(!tuesday.isWeekOver)
+        assertTrue(summary.isWeekOver)
+        close(summary.pctOfWeekLogged, summary.pctOfElapsedLogged)
+    }
+
+    @Test fun DASH_03_split_is_biggest_first_with_empty_categories_apart() {
+        val split = DashboardModels.categorySplit(summary)
+        assertEquals(listOf("14 h 30 min", "14 h", "1 h 45 min", "15 min"), split.bars.map { Format.hours(it.hours) })
+        assertEquals("Health & Recovery", split.bars.first().category.name)
+        close(1.0, split.bars.first().lengthFraction)
+        close(14.0 / 14.5, split.bars[1].lengthFraction)
+        close(1.0, split.bars.sumOf { it.pctOfLogged })
+        assertEquals(listOf("Education/Upskilling"), split.empty.map { it.name })
         val empty = WeekSummaryCalculator.summarize(WeekStart, emptyList(), categories, actions, weekEnd, Sydney)
-        assertTrue(DashboardModels.donut(empty).isEmpty())
+        assertTrue(DashboardModels.categorySplit(empty).bars.isEmpty())
+    }
+
+    @Test fun DASH_08_leaks_are_totalled_and_compared() {
+        close(14.0, summary.leakHours)
+        close(14.0 / 30.5, summary.leakPctOfLogged)
+        val nothing = WeekSummaryCalculator.summarize(WeekStart, emptyList(), categories, actions, weekEnd, Sydney)
+        assertEquals(null, DashboardModels.leakDelta(summary, nothing))
+        close(-14.0, DashboardModels.leakDelta(nothing, summary)!!)
+        close(0.0, nothing.leakPctOfLogged)
     }
 
     @Test fun DASH_04_seven_bars_monday_tallest() {
@@ -77,7 +94,7 @@ class DashboardTest {
         assertEquals("−6 h", Format.signedHours(deltas.getValue(leaks.id).hoursDelta))
         assertEquals("−13.2 pp", Format.signedPoints(deltas.getValue(leaks.id).pctPointsOfLoggedDelta))
         val health = Fixtures.categoryNamed(categories, "Health & Recovery")
-        assertEquals("0", Format.signedHours(deltas.getValue(health.id).hoursDelta).removeSuffix(" h"))
+        assertEquals("no change", Format.signedHours(deltas.getValue(health.id).hoursDelta))
         assertEquals("+11.6 pp", Format.signedPoints(deltas.getValue(health.id).pctPointsOfLoggedDelta))
     }
 
@@ -104,10 +121,15 @@ class DashboardTest {
     }
 
     @Test fun format_rounding_and_empty() {
-        assertEquals("0 h", Format.hours(0.0))
-        assertEquals("21.75 h", Format.hours(21.75))
+        assertEquals("0 min", Format.hours(0.0))
+        assertEquals("21 h 45 min", Format.hours(21.75))
+        assertEquals("45 min", Format.hours(0.75))
+        assertEquals("30 h", Format.hours(29.9999))
+        assertEquals("21:45", Format.clock(21.75))
+        assertEquals("0:05", Format.clock(5 / 60.0))
+        assertEquals("−45 min", Format.signedHours(-0.75))
         assertEquals("0%", Format.percent(0.0))
-        assertEquals("+1.5 h", Format.signedHours(1.5))
+        assertEquals("+1 h 30 min", Format.signedHours(1.5))
         assertEquals("0 pp", Format.signedPoints(0.04))
         assertEquals("37 min", Format.minutes(37.4166))
         assertEquals("-", Format.minutes(null))

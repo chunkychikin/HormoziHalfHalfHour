@@ -10,7 +10,7 @@ Replace the "half half hour" Google Sheet with a fast, one-handed mobile logger 
 - Weekly dashboard with every sheet figure and both charts; week picker; this week vs last week; overall trend.
 - Naive sleep panel: hours from sleep blocks, optional 1-5 quality rating, bed/wake standard deviation.
 - Reflection (day and week), leak if-then plans and weekly budgets.
-- Category and action management: fully user-defined, user-set priority, archive keeps history. Opened with "Edit options" from the logging sheet and the Dashboard.
+- Category and action management: fully user-defined, user-set priority, archive keeps history. Opened with "Edit actions" from the logging sheet and the Dashboard.
 - One reminder after 4 h with no entry, never during sleep hours.
 
 ## Decisions (15 Dec 2026)

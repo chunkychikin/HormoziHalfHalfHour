@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -14,17 +15,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.halfhalfhour.tracker.data.SettingsRepository
 import app.halfhalfhour.tracker.data.SleepRatingRepository
 import app.halfhalfhour.tracker.ui.DashboardScreen
-import androidx.compose.runtime.collectAsState
 import app.halfhalfhour.tracker.ui.EditOptionsScreen
+import app.halfhalfhour.tracker.ui.Icons
 import app.halfhalfhour.tracker.ui.LogController
 import app.halfhalfhour.tracker.ui.OptionsController
 import app.halfhalfhour.tracker.ui.SettingsScreen
@@ -36,11 +39,11 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.koin.compose.koinInject
 
-private enum class Tab(val label: String, val glyph: String) {
-    TODAY("Today", "◷"),
-    WEEK("Week", "▦"),
-    DASHBOARD("Dashboard", "◔"),
-    SETTINGS("Settings", "⚙"),
+private enum class Tab(val label: String, val icon: ImageVector) {
+    TODAY("Today", Icons.Clock),
+    WEEK("Week", Icons.Grid),
+    DASHBOARD("Dashboard", Icons.Chart),
+    SETTINGS("Settings", Icons.Settings),
 }
 
 /** Root UI. Call [initKoin] before showing it. */
@@ -72,7 +75,7 @@ fun App() {
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = { tab = t },
-                            icon = { Text(t.glyph, style = MaterialTheme.typography.titleLarge) },
+                            icon = { Icon(t.icon, contentDescription = null) },
                             label = { Text(t.label) },
                         )
                     }

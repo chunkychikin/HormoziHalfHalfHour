@@ -7,8 +7,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
-/** One slice of the category donut. [startFraction] and [fraction] are shares of the full circle. */
-data class DonutSlice(val category: Category, val hours: Double, val startFraction: Double, val fraction: Double)
+/** One bar of the category split. [lengthFraction] is relative to the longest bar. */
+data class CategoryBar(val category: Category, val hours: Double, val pctOfLogged: Double, val lengthFraction: Double)
+
+/** Where the week went: bars for categories with time logged, biggest first, and the rest by name. */
+data class CategorySplit(val bars: List<CategoryBar>, val empty: List<Category>)
 
 /** [heightFraction] is this segment's height relative to the tallest bar of the week. */
 data class BarSegment(val category: Category, val hours: Double, val heightFraction: Double)
@@ -40,15 +43,20 @@ object DashboardModels {
 
     fun previousWeek(weekStart: LocalDate): LocalDate = weekStart.minus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY)
 
-    /** Slices for categories with time logged, in category order (DASH-03). Empty when nothing is logged. */
-    fun donut(summary: WeekSummary): List<DonutSlice> {
-        if (summary.totalHours <= 0.0) return emptyList()
-        var start = 0.0
-        return summary.categoryRows.filter { it.totalHours > 0.0 }.map { row ->
-            val fraction = row.totalHours / summary.totalHours
-            DonutSlice(row.category, row.totalHours, start, fraction).also { start += fraction }
-        }
+    /** Categories by hours, biggest first, ties in category order; those with no time are listed apart (DASH-03). */
+    fun categorySplit(summary: WeekSummary): CategorySplit {
+        val (logged, empty) = summary.categoryRows.partition { it.totalHours > 0.0 }
+        val longest = logged.maxOfOrNull { it.totalHours } ?: 0.0
+        return CategorySplit(
+            bars = logged.sortedByDescending { it.totalHours }
+                .map { CategoryBar(it.category, it.totalHours, it.pctOfLogged, it.totalHours / longest) },
+            empty = empty.map { it.category },
+        )
     }
+
+    /** Change in leak hours since [previous], or null when nothing was logged then (DASH-08). */
+    fun leakDelta(current: WeekSummary, previous: WeekSummary): Double? =
+        if (previous.totalHours > 0.0) current.leakHours - previous.leakHours else null
 
     /** A stacked bar per day of the week; categories with no time that day are left out (DASH-04). */
     fun dayBars(summary: WeekSummary): List<DayBar> {

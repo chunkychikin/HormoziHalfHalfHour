@@ -36,34 +36,45 @@ class EditOptionsTest {
     }
 
     @Test fun CAT_12_moving_an_action_reorders_edit_list_and_picker() {
-        store.moveAction(action("Social").id, MoveDirection.UP).ok()
+        store.moveAction(action("Social").id, 0).ok()
         assertEquals(listOf("Social", "Errands / Commute", "Partner / Family"), names(life).take(3))
         assertEquals(names(life), pickerNames(life))
-        store.moveAction(action("Social").id, MoveDirection.DOWN).ok()
+        store.moveAction(action("Social").id, 1).ok()
         assertEquals(listOf("Errands / Commute", "Social", "Partner / Family"), names(life).take(3))
     }
 
-    @Test fun CAT_12_moving_at_the_ends_changes_nothing() {
+    @Test fun CAT_12_one_move_goes_straight_to_the_top_or_bottom() {
+        val output = "High-Leverage / Output"
+        store.moveAction(action("Planning").id, 0).ok()
+        assertEquals(listOf("Planning", "Deep Work", "Work"), names(output).take(3))
+        store.moveAction(action("Planning").id, Int.MAX_VALUE).ok()
+        assertEquals("Planning", names(output).last())
+        assertEquals(8, names(output).size)
+    }
+
+    @Test fun CAT_12_moving_past_the_ends_changes_nothing() {
         val before = store.allActions()
-        store.moveAction(action("Errands / Commute").id, MoveDirection.UP).ok()
-        store.moveAction(action("Cleaning").id, MoveDirection.DOWN).ok()
+        store.moveAction(action("Errands / Commute").id, -1).ok()
+        store.moveAction(action("Cleaning").id, 99).ok()
         assertEquals(before, store.allActions())
     }
 
     @Test fun CAT_12_moving_passes_over_archived_actions() {
         store.archiveAction(action("Ps5").id).ok()
-        store.moveAction(action("Gaming").id, MoveDirection.UP).ok()
+        store.moveAction(action("Gaming").id, 0).ok()
         assertEquals(listOf("Gaming", "Doomscroll", "Idle / Distracted"), names(leaks))
+        store.moveAction(action("Doomscroll").id, 2).ok()
+        assertEquals(listOf("Gaming", "Idle / Distracted", "Doomscroll"), names(leaks))
     }
 
     @Test fun CAT_13_moving_a_category_reorders_every_list() {
-        store.moveCategory(category("Health & Recovery").id, MoveDirection.UP).ok()
+        store.moveCategory(category("Health & Recovery").id, 0).ok()
         assertEquals("Health & Recovery", store.allCategories().first().name)
         assertEquals("Health & Recovery", content().groups.first().category.name)
         assertEquals("Sleep", store.activeActions().first().name)
         val order = store.allCategories()
-        store.moveCategory(order.first().id, MoveDirection.UP).ok()
-        store.moveCategory(order.last().id, MoveDirection.DOWN).ok()
+        store.moveCategory(order.first().id, -1).ok()
+        store.moveCategory(order.last().id, order.size).ok()
         assertEquals(order, store.allCategories())
     }
 
@@ -71,6 +82,14 @@ class EditOptionsTest {
         store.updateAction(action("Ps5").copy(categoryId = category(life).id)).ok()
         assertEquals("Ps5", names(life).last())
         assertFalse("Ps5" in names(leaks))
+    }
+
+    @Test fun CAT_20_undoing_an_archive_puts_the_action_back_where_it_was() {
+        val before = store.activeActions().map { it.id }
+        val ps5 = action("Ps5")
+        store.archiveAction(ps5.id).ok()
+        store.restoreAction(ps5.id).ok()
+        assertEquals(before, store.activeActions().map { it.id })
     }
 
     @Test fun CAT_15_restore_offers_the_item_again() {

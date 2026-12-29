@@ -98,6 +98,19 @@ class LoggingLogicTest {
         assertTrue(c.results.isEmpty())
     }
 
+    @Test fun LOG_06_recent_leaves_out_the_repeat_action() {
+        val all = Fixtures.weekBlocks(actions)
+        val last = ActionPicker.content(actions, categories, all).recent.first()
+        assertTrue(ActionPicker.content(actions, categories, all, repeat = last.id).recent.none { it.id == last.id })
+    }
+
+    @Test fun LOG_11_sheet_shows_start_and_end_time() {
+        val slots = TimeMath.slotsFor(LocalDate(2026, 12, 15), Sydney, 15)
+        assertEquals("06:15 to 06:30", TimeMath.rangeLabel(slots[25], slots[25], Sydney))
+        assertEquals("07:00 to 09:00", TimeMath.rangeLabel(slots[28], slots[35], Sydney))
+        assertEquals("23:45 to 00:00", TimeMath.rangeLabel(slots.last(), slots.last(), Sydney))
+    }
+
     @Test fun LOG_06_recent_is_capped_newest_first_and_distinct() {
         val names = listOf("Deep Work", "Work", "Reading", "Planning", "Gaming", "Social", "Leetcode")
         val blocks = names.mapIndexed { i, n -> block(i, 0, actionNamed(actions, n)) } + block(10, 0, actionNamed(actions, "Leetcode"))

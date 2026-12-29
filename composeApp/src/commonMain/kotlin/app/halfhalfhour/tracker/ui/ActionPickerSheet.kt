@@ -15,14 +15,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,22 +35,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.halfhalfhour.tracker.calc.ActionPicker
 import app.halfhalfhour.tracker.model.Action
 import app.halfhalfhour.tracker.model.Category
 
+/** From this text size the repeat and edit buttons no longer fit side by side. */
+private const val STACK_FONT_SCALE = 1.5f
+
 /**
- * Bottom sheet for choosing what a slot (or a range of slots) was spent on.
- * Order: same as previous, favourites, recent, then every category (LOG-05, LOG-06, LOG-07).
+ * Bottom sheet for choosing what a slot (or a range of slots) was spent on. Favourites and every
+ * category scroll; recent actions and the repeat button stay at the bottom, within thumb reach
+ * (LOG-05, LOG-06, LOG-07, LOG-11). [time] says which time is being logged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActionPickerSheet(
     data: TrackerData,
-    title: String,
+    time: String,
     previous: Action?,
     canClear: Boolean,
     onPick: (Action) -> Unit,
@@ -60,63 +66,101 @@ fun ActionPickerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by remember { mutableStateOf("") }
-    val content = remember(data, query) { ActionPicker.content(data.actions, data.categories, data.blocks, query) }
+    val content = remember(data, query, previous) {
+        ActionPicker.content(data.actions, data.categories, data.blocks, query, repeat = previous?.id)
+    }
     val categoryById = remember(data.categories) { data.categories.associateBy { it.id } }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            item {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.size(8.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search actions") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        if (previous != null) {
-                            OutlinedButton(onClick = { onPick(previous) }) { Text("Same as previous: ${previous.name}") }
+        Column {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+                    Text("What were you doing?", style = MaterialTheme.typography.titleLarge)
+                    Text(time, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (canClear) TextButton(onClick = onClear) { Text("Clear") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Close, contentDescription = "Close") }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Search actions") },
+                leadingIcon = { Icon(Icons.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(start = 16.dp, end = 4.dp)) {
+                if (query.isNotBlank()) {
+                    if (content.results.isEmpty()) item { Text("No matching actions", Modifier.padding(vertical = 16.dp)) }
+                    items(content.results, key = { "r${it.id.value}" }) { a ->
+                        ActionRow(a, categoryById[a.categoryId], onPick, onToggleFavourite)
+                    }
+                } else {
+                    item(key = "favourites") {
+                        if (content.favourites.isNotEmpty()) {
+                            ChipRow("Favourites", content.favourites, onPick)
+                        } else {
+                            Text(
+                                "Tap a star to keep an action at the top.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                    if (canClear) {
-                        TextButton(onClick = onClear) { Text("Clear") }
+                    content.groups.forEach { group ->
+                        item(key = "c${group.category.id.value}") {
+                            Column(Modifier.padding(top = 16.dp, end = 12.dp)) {
+                                Text(
+                                    group.category.name,
+                                    style = sectionStyle(),
+                                    modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                        items(group.actions, key = { "a${it.id.value}" }) { a ->
+                            ActionRow(a, group.category, onPick, onToggleFavourite)
+                        }
                     }
-                    TextButton(onClick = onEditOptions) { Text("Edit options") }
+                }
+                item { Spacer(Modifier.size(16.dp)) }
+            }
+            if (query.isBlank()) {
+                HorizontalDivider()
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    if (content.recent.isNotEmpty()) ChipRow("Recent", content.recent, onPick)
+                    val repeatButton: @Composable (Modifier) -> Unit = { modifier ->
+                        if (previous != null) {
+                            FilledTonalButton(
+                                onClick = { onPick(previous) },
+                                modifier = modifier,
+                                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                            ) {
+                                Icon(Icons.Repeat, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                Text("Repeat: ${previous.name}")
+                            }
+                        }
+                    }
+                    val editButton: @Composable () -> Unit = { TextButton(onClick = onEditOptions) { Text(EDIT_ACTIONS) } }
+                    if (LocalDensity.current.fontScale < STACK_FONT_SCALE) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { repeatButton(Modifier) }
+                            editButton()
+                        }
+                    } else {
+                        repeatButton(Modifier.fillMaxWidth())
+                        editButton()
+                    }
                 }
             }
-            if (query.isNotBlank()) {
-                if (content.results.isEmpty()) item { Text("No matching actions", Modifier.padding(vertical = 16.dp)) }
-                items(content.results, key = { "r${it.id.value}" }) { a ->
-                    ActionRow(a, categoryById[a.categoryId], onPick, onToggleFavourite)
-                }
-            } else {
-                if (content.favourites.isNotEmpty()) item { ChipRow("Favourites", content.favourites, onPick) }
-                if (content.recent.isNotEmpty()) item { ChipRow("Recent", content.recent, onPick) }
-                content.groups.forEach { group ->
-                    item(key = "c${group.category.id.value}") {
-                        Text(
-                            group.category.name,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-                        )
-                        HorizontalDivider()
-                    }
-                    items(group.actions, key = { "a${it.id.value}" }) { a ->
-                        ActionRow(a, group.category, onPick, onToggleFavourite)
-                    }
-                }
-            }
-            item { Spacer(Modifier.size(24.dp)) }
         }
     }
 }
 
 @Composable
 private fun ChipRow(label: String, actions: List<Action>, onPick: (Action) -> Unit) {
-    Column(Modifier.padding(vertical = 4.dp)) {
+    Column {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             actions.forEach { a -> AssistChip(onClick = { onPick(a) }, label = { Text(a.name) }) }
@@ -131,14 +175,16 @@ private fun ActionRow(action: Action, category: Category?, onPick: (Action) -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (category != null) {
-            Box(Modifier.size(14.dp).background(categoryColors(category).fill, CircleShape))
+            CategoryDot(category)
             Spacer(Modifier.width(12.dp))
         }
         Text(action.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        val label = if (action.isFavourite) "Remove ${action.name} from favourites" else "Add ${action.name} to favourites"
-        TextButton(
-            onClick = { onToggleFavourite(action) },
-            modifier = Modifier.semantics { contentDescription = label },
-        ) { Text(if (action.isFavourite) "★" else "☆", style = MaterialTheme.typography.titleLarge) }
+        IconButton(onClick = { onToggleFavourite(action) }) {
+            Icon(
+                if (action.isFavourite) Icons.StarFilled else Icons.Star,
+                contentDescription = if (action.isFavourite) "Remove ${action.name} from favourites" else "Add ${action.name} to favourites",
+                tint = if (action.isFavourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

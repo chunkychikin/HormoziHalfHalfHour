@@ -23,4 +23,4 @@ Notation: a week W is Monday 00:00 to next Monday 00:00 local time. A logged blo
 | Leak budget | per leak action: hours this week vs weekly_budget_minutes / 60; over when hours > budget |
 | Sleep hours, night | sum of is_sleep blocks attributed to wake date (see specs/sleep.md) |
 
-Display: hours to 2 decimals or h:mm. Percentages to 1 decimal. Do not round before summing.
+Display: time as hours and minutes (30 h 30 min; 21:45 in tight spaces). Every percentage says what it is a share of. Percentages to 1 decimal. Do not round before summing.

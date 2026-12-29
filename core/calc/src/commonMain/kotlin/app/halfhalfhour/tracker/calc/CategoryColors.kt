@@ -13,23 +13,30 @@ data class CategoryPalette(val light: ColorPair, val dark: ColorPair)
 /** Chart mark colours for a category: at least 3:1 against the chart background (WCAG SC 1.4.11). */
 data class ChartPalette(val light: String, val dark: String)
 
-/** A colour offered when making or recolouring a category. [name] is read out by screen readers. */
-data class ColorChoice(val name: String, val hex: String)
+/**
+ * A colour offered when making or recolouring a category. [hex] is the pale fill behind block
+ * labels and what is stored; [chart] is the strong version for dots, swatches and charts.
+ * [name] is read out by screen readers.
+ */
+data class ColorChoice(val name: String, val hex: String, val chart: ChartPalette)
 
 /** Derives accessible fills from a category's base colour (WCAG 2 contrast). */
 object CategoryColors {
-    /** The first five are the seeded category colours. */
+    /**
+     * The first five are the seeded category colours. The chart colours were chosen together so
+     * every pair can be told apart, the first five also with red-green colour blindness (CAT-19).
+     */
     val CHOICES: List<ColorChoice> = listOf(
-        ColorChoice("Green", "#D1FAE5"),
-        ColorChoice("Blue", "#DBEAFE"),
-        ColorChoice("Red", "#FEE2E2"),
-        ColorChoice("Yellow", "#FEF3C7"),
-        ColorChoice("Cyan", "#CFFAFE"),
-        ColorChoice("Purple", "#E9D5FF"),
-        ColorChoice("Pink", "#FBCFE8"),
-        ColorChoice("Orange", "#FED7AA"),
-        ColorChoice("Lime", "#D9F99D"),
-        ColorChoice("Grey", "#E5E7EB"),
+        ColorChoice("Green", "#D1FAE5", ChartPalette("#2CA470", "#53B678")),
+        ColorChoice("Blue", "#DBEAFE", ChartPalette("#2B44DC", "#2896F5")),
+        ColorChoice("Red", "#FEE2E2", ChartPalette("#940111", "#E31124")),
+        ColorChoice("Gold", "#FEF3C7", ChartPalette("#906606", "#EEDF99")),
+        ColorChoice("Teal", "#CFFAFE", ChartPalette("#246075", "#42D9FA")),
+        ColorChoice("Purple", "#E9D5FF", ChartPalette("#B95EFB", "#7E51C2")),
+        ColorChoice("Plum", "#FBCFE8", ChartPalette("#5B1B49", "#EB66BD")),
+        ColorChoice("Orange", "#FED7AA", ChartPalette("#DA7134", "#E78B30")),
+        ColorChoice("Olive", "#D9F99D", ChartPalette("#38491D", "#A3D93A")),
+        ColorChoice("Grey", "#E5E7EB", ChartPalette("#757A87", "#6F7481")),
     )
 
     const val MIN_TEXT_CONTRAST: Double = 4.5
@@ -49,8 +56,12 @@ object CategoryColors {
     const val LIGHT_BACKGROUND: String = "#FFFBFE"
     const val DARK_BACKGROUND: String = "#1C1B1F"
 
-    /** Slice, bar and line colours: the base hue, darkened (light theme) or lightened (dark theme) until it stands out. */
+    /**
+     * Dot, bar and line colours. A colour outside [CHOICES] keeps its hue, darkened (light theme)
+     * or lightened (dark theme) until it stands out.
+     */
     fun chart(baseHex: String): ChartPalette {
+        CHOICES.firstOrNull { it.hex.equals(baseHex, ignoreCase = true) }?.let { return it.chart }
         val base = parse(baseHex)
         return ChartPalette(
             light = towards(base, Rgb(0.0, 0.0, 0.0), LIGHT_BACKGROUND),

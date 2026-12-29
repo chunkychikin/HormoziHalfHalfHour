@@ -24,6 +24,7 @@ object ActionPicker {
 
     /**
      * Favourites first, then recent (without favourites), then every category by priority.
+     * [repeat] is left out of recent because the sheet already offers it as the repeat button.
      * Archived actions and actions in archived categories are never offered.
      */
     fun content(
@@ -32,6 +33,7 @@ object ActionPicker {
         blocks: List<TimeBlock>,
         query: String = "",
         recentLimit: Int = DEFAULT_RECENT_LIMIT,
+        repeat: ActionId? = null,
     ): PickerContent {
         val activeCategories = categories.filterNot { it.archived }.sortedBy { it.priority }
         val categoryById = activeCategories.associateBy { it.id }
@@ -46,7 +48,7 @@ object ActionPicker {
         val favourites = offered.filter { it.isFavourite }
         val favouriteIds = favourites.map { it.id }.toSet()
         val recent = recentActionIds(blocks, blocks.size)
-            .filter { it !in favouriteIds }
+            .filter { it !in favouriteIds && it != repeat }
             .mapNotNull { offeredById[it] }
             .take(recentLimit)
         val groups = activeCategories.mapNotNull { c ->

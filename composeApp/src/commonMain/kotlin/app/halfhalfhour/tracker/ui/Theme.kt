@@ -1,8 +1,23 @@
 package app.halfhalfhour.tracker.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import app.halfhalfhour.tracker.calc.CategoryColors
 import app.halfhalfhour.tracker.model.Category
 
@@ -20,3 +35,28 @@ fun categoryColors(baseHex: String): CellColors {
 }
 
 fun hexColor(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))
+
+/** Name of the button and screen for changing actions and their categories. */
+const val EDIT_ACTIONS: String = "Edit actions"
+
+/** Section headings inside a list: a step above the rows under them. */
+@Composable
+fun sectionStyle(): TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+
+/** A category's colour beside its name. Same colour as its bars in the charts. */
+@Composable
+fun CategoryDot(category: Category, modifier: Modifier = Modifier) {
+    Box(modifier.size(14.dp).background(chartColor(category), CircleShape))
+}
+
+/** Two items at opposite ends of a line. With large text the second drops below instead of squeezing the first. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EndsRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}

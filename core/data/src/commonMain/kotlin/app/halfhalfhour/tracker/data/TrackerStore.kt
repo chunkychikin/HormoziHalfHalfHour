@@ -71,9 +71,9 @@ class TrackerStore(
         updateCategory(c.copy(archived = false)).getOrThrow()
     }
 
-    override fun moveCategory(id: CategoryId, direction: MoveDirection): Result<Unit> = runCatching {
+    override fun moveCategory(id: CategoryId, toIndex: Int): Result<Unit> = runCatching {
         if (categoryState.value.none { it.id == id }) throw DataError.NotFound("Category")
-        val changed = moved(allCategories(), direction, { it.id == id }, { it.archived })
+        val changed = moved(allCategories(), toIndex, { it.id == id }, { it.archived })
             .mapIndexed { i, c -> c.copy(priority = i + 1) }
             .filter { it !in categoryState.value }
             .associateBy { it.id }
@@ -136,10 +136,10 @@ class TrackerStore(
         updateAction(a.copy(archived = false)).getOrThrow()
     }
 
-    override fun moveAction(id: ActionId, direction: MoveDirection): Result<Unit> = runCatching {
+    override fun moveAction(id: ActionId, toIndex: Int): Result<Unit> = runCatching {
         val a = actionState.value.firstOrNull { it.id == id } ?: throw DataError.NotFound("Action")
         val siblings = allActions().filter { it.categoryId == a.categoryId }
-        val changed = moved(siblings, direction, { it.id == id }, { it.archived })
+        val changed = moved(siblings, toIndex, { it.id == id }, { it.archived })
             .mapIndexed { i, s -> s.copy(priority = i + 1) }
             .filter { it !in siblings }
             .associateBy { it.id }
@@ -232,17 +232,16 @@ class TrackerStore(
         val SLEEP_QUALITY: IntRange = 1..5
     }
 
-    /** [items] with the target swapped with its nearest visible neighbour; hidden (archived) items are passed over. */
-    private fun <T> moved(items: List<T>, direction: MoveDirection, isTarget: (T) -> Boolean, isHidden: (T) -> Boolean): List<T> {
-        val from = items.indexOfFirst(isTarget)
-        val to = when (direction) {
-            MoveDirection.UP -> (from - 1 downTo 0)
-            MoveDirection.DOWN -> (from + 1..items.lastIndex)
-        }.firstOrNull { !isHidden(items[it]) } ?: return items
-        return items.toMutableList().apply {
-            this[from] = items[to]
-            this[to] = items[from]
-        }
+    /** [items] with the target at [toIndex] among the visible ones; hidden (archived) items keep their neighbours. */
+    private fun <T> moved(items: List<T>, toIndex: Int, isTarget: (T) -> Boolean, isHidden: (T) -> Boolean): List<T> {
+        val target = items.first(isTarget)
+        val visible = items.filterNot(isHidden)
+        val to = toIndex.coerceIn(0, visible.lastIndex.coerceAtLeast(0))
+        if (visible.indexOf(target) == to) return items
+        val rest = items - target
+        val restVisible = visible - target
+        val at = restVisible.getOrNull(to)?.let(rest::indexOf) ?: (rest.indexOf(restVisible.last()) + 1)
+        return rest.take(at) + target + rest.drop(at)
     }
 
     private fun cleanName(name: String): String {

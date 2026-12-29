@@ -1,13 +1,13 @@
 package app.halfhalfhour.tracker.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,16 +53,16 @@ import app.halfhalfhour.tracker.calc.WeekSummaryCalculator
 import app.halfhalfhour.tracker.data.SleepRatingRepository
 import app.halfhalfhour.tracker.data.TrackerStore
 import app.halfhalfhour.tracker.model.CategoryId
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 private val CHART_HEIGHT = 160.dp
 private val TREND_POINT_WIDTH = 56.dp
 private const val TREND_WEEKS_BEFORE_SCROLL = 12
 
-/** Weekly dashboard (DASH-01..07) and sleep panel (SLEEP-01..06), with a This week / Trends switch. */
+/** Weekly dashboard (DASH-01..07) and sleep panel (SLEEP-01..06), with a Week / Trends switch. */
 @Composable
 fun DashboardScreen(
     data: TrackerData,
@@ -78,11 +79,12 @@ fun DashboardScreen(
     var trends by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !trends, onClick = { trends = false }, label = { Text("This week") })
-            FilterChip(selected = trends, onClick = { trends = true }, label = { Text("Trends") })
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onEditOptions) { Text("Edit options") }
+        EndsRow {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !trends, onClick = { trends = false }, label = { Text("Week") })
+                FilterChip(selected = trends, onClick = { trends = true }, label = { Text("Trends") })
+            }
+            TextButton(onClick = onEditOptions) { Text(EDIT_ACTIONS) }
         }
         if (trends) {
             TrendsSection(data, weeks, tz)
@@ -99,7 +101,11 @@ private fun WeekPicker(weeks: List<LocalDate>, selected: LocalDate, today: Local
     val thisWeek = TimeMath.weekStartOf(today)
     fun label(w: LocalDate) = if (w == thisWeek) "This week (${Labels.day(w)})" else "Week of ${Labels.day(w)}"
     Box {
-        OutlinedButton(onClick = { open = true }) { Text("${label(selected)}  ▾") }
+        OutlinedButton(onClick = { open = true }) {
+            Text(label(selected), Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Down, contentDescription = null, Modifier.size(18.dp))
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             weeks.forEach { w ->
                 DropdownMenuItem(text = { Text(label(w)) }, onClick = { onPick(w); open = false })
@@ -126,15 +132,17 @@ private fun WeekSection(
     }
     val deltas = remember(summary, previous) { DashboardModels.deltasByCategory(summary, previous) }
 
-    Headlines(summary)
+    val leakDelta = remember(summary, previous) { DashboardModels.leakDelta(summary, previous) }
+
+    Headlines(summary, leakDelta)
     SectionTitle("Where the time went")
-    CategorySplit(summary, deltas, hasPrevious = previous.totalHours > 0.0)
-    SectionTitle("By day")
+    CategoryBars(summary, deltas, hasPrevious = previous.totalHours > 0.0)
+    SectionTitle("By day (hours:minutes)")
     DayBars(summary)
     SectionTitle("Top actions")
     summary.topActions.forEachIndexed { i, row ->
-        Row(Modifier.fillMaxWidth()) {
-            Text("${i + 1}. ${row.action.name}", Modifier.weight(1f))
+        EndsRow {
+            Text("${i + 1}. ${row.action.name}")
             Text("${Format.hours(row.hours)} · ${Format.percent(row.pctOfLogged)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -144,66 +152,75 @@ private fun WeekSection(
 }
 
 @Composable
-private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
+private fun SectionTitle(text: String) = Text(text, Modifier.semantics { heading() }, style = sectionStyle())
 
+/** Leads with time logged and how much of it leaked (DASH-02, DASH-08). Shares shown together use the same basis. */
 @Composable
-private fun Headlines(s: WeekSummary) {
-    val items = listOf(
-        "Logged" to Format.hours(s.totalHours),
-        "Of the week" to Format.percent(s.pctOfWeekLogged),
-        "Unlogged so far" to Format.hours(s.unloggedHours),
-        "Top category" to (s.topCategory?.name ?: Format.NONE),
-        "Top action" to (s.topAction?.name ?: Format.NONE),
-    )
+private fun Headlines(s: WeekSummary, leakDelta: Double?) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { (label, value) ->
-                    Card(Modifier.weight(1f)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(label, style = MaterialTheme.typography.labelMedium)
-                            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-                        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Logged", style = MaterialTheme.typography.labelLarge)
+                Text(Format.hours(s.totalHours), style = MaterialTheme.typography.displaySmall)
+                if (s.isWeekOver) {
+                    Text("${Format.percent(s.pctOfWeekLogged)} of the week. ${Format.hours(s.unloggedHours)} not logged.")
+                } else {
+                    Text("${Format.percent(s.pctOfElapsedLogged)} of the week so far. ${Format.hours(s.unloggedHours)} not logged.")
+                    Text(
+                        "${Format.percent(s.pctOfWeekLogged)} of the full ${Format.hours(s.weekHours)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = quiet,
+                    )
+                }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Text("Leaks", style = MaterialTheme.typography.labelLarge)
+                Text("${Format.hours(s.leakHours)}, ${Format.percent(s.leakPctOfLogged)} of logged time", style = MaterialTheme.typography.titleMedium)
+                if (leakDelta != null) {
+                    Text("vs last week: ${Format.signedHours(leakDelta)}", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                }
+            }
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Top category" to s.topCategory?.name, "Top action" to s.topAction?.name).forEach { (label, value) ->
+                Card(Modifier.weight(1f).fillMaxHeight()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelMedium)
+                        Text(value ?: Format.NONE, style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
+/** A labelled bar per category with time logged, biggest first (DASH-03), with its change since last week (DASH-05). */
 @Composable
-private fun CategorySplit(summary: WeekSummary, deltas: Map<CategoryId, CategoryDelta>, hasPrevious: Boolean) {
-    val slices = remember(summary) { DashboardModels.donut(summary) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        DonutChart(slices, MaterialTheme.colorScheme.surfaceVariant, Modifier.size(CHART_HEIGHT).semantics {
-            contentDescription = "Category split: " + slices.joinToString { "${it.category.name} ${Format.hours(it.hours)}" }
-        })
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            summary.categoryRows.forEach { row ->
-                val d = deltas[row.category.id]
-                Row(verticalAlignment = Alignment.Top) {
-                    Box(Modifier.padding(top = 4.dp).size(12.dp).background(chartColor(row.category), CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(row.category.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${Format.hours(row.totalHours)} · ${Format.percent(row.pctOfLogged)}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (hasPrevious && d != null) {
-                            Text(
-                                "vs last week: ${Format.signedHours(d.hoursDelta)}, ${Format.signedPoints(d.pctPointsOfLoggedDelta)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+private fun CategoryBars(summary: WeekSummary, deltas: Map<CategoryId, CategoryDelta>, hasPrevious: Boolean) {
+    val split = remember(summary) { DashboardModels.categorySplit(summary) }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    if (split.bars.isNotEmpty()) Text("Share of logged time", style = MaterialTheme.typography.bodySmall, color = quiet)
+    split.bars.forEach { bar ->
+        val d = deltas[bar.category.id]
+        Column(Modifier.semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            EndsRow {
+                Text(bar.category.name, style = MaterialTheme.typography.bodyLarge)
+                Text("${Format.hours(bar.hours)} · ${Format.percent(bar.pctOfLogged)}", style = MaterialTheme.typography.bodyLarge)
             }
-            if (!hasPrevious) Text("No data last week to compare.", style = MaterialTheme.typography.bodySmall)
+            SplitBar(bar, Modifier.fillMaxWidth().height(12.dp))
+            if (hasPrevious && d != null) {
+                Text(
+                    "vs last week: ${Format.signedHours(d.hoursDelta)}, ${Format.signedPoints(d.pctPointsOfLoggedDelta)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = quiet,
+                )
+            }
         }
     }
+    if (split.empty.isNotEmpty()) {
+        Text("Nothing logged in: ${split.empty.joinToString { it.name }}", style = MaterialTheme.typography.bodySmall, color = quiet)
+    }
+    if (!hasPrevious) Text("No data last week to compare.", style = MaterialTheme.typography.bodySmall, color = quiet)
 }
 
 @Composable
@@ -212,11 +229,11 @@ private fun DayBars(summary: WeekSummary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         bars.forEach { bar ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Format.decimals(bar.totalHours, 2), style = MaterialTheme.typography.labelSmall)
+                Text(Format.clock(bar.totalHours), softWrap = false, style = MaterialTheme.typography.labelSmall)
                 StackedBar(bar, Modifier.fillMaxWidth().height(CHART_HEIGHT).semantics {
                     contentDescription = "${Labels.day(bar.date)}: ${Format.hours(bar.totalHours)}"
                 })
-                Text(Labels.weekday(bar.date), style = MaterialTheme.typography.labelSmall)
+                Text(Labels.weekday(bar.date), softWrap = false, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -241,10 +258,12 @@ private fun TrendsSection(data: TrackerData, weeks: List<LocalDate>, tz: TimeZon
         }
     }
     chart.series.forEach { s ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(12.dp).background(chartColor(s.category), CircleShape))
-            Spacer(Modifier.width(8.dp))
-            Text(s.category.name, Modifier.weight(1f))
+        EndsRow {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CategoryDot(s.category)
+                Spacer(Modifier.width(8.dp))
+                Text(s.category.name)
+            }
             Text("latest ${Format.hours(s.hours.lastOrNull() ?: 0.0)}", style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -295,7 +314,7 @@ private fun NightRow(night: SleepNight, onRate: (Int?) -> Unit) {
                     modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).semantics {
                         contentDescription = if (chosen) "Quality $q, selected. Tap to clear" else "Rate quality $q"
                     },
-                ) { Text(if (night.quality != null && q <= night.quality!!) "★" else "☆", style = MaterialTheme.typography.titleLarge) }
+                ) { Icon(if (q <= (night.quality ?: 0)) Icons.StarFilled else Icons.Star, contentDescription = null) }
             }
         }
     }
