@@ -70,6 +70,7 @@ fun TodayScreen(
     tz: TimeZone,
     controller: LogController,
     showMessage: (String) -> Unit,
+    onEditOptions: () -> Unit,
 ) {
     val today = now.toLocalDateTime(tz).date
     var date by remember { mutableStateOf(today) }
@@ -142,6 +143,7 @@ fun TodayScreen(
                 reset()
             },
             onToggleFavourite = { controller.toggleFavourite(it)?.let(showMessage) },
+            onEditOptions = onEditOptions,
             onDismiss = { if (rangeMode) { pickerOpen = false } else { reset() } },
         )
     }

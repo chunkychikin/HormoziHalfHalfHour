@@ -13,8 +13,25 @@ data class CategoryPalette(val light: ColorPair, val dark: ColorPair)
 /** Chart mark colours for a category: at least 3:1 against the chart background (WCAG SC 1.4.11). */
 data class ChartPalette(val light: String, val dark: String)
 
+/** A colour offered when making or recolouring a category. [name] is read out by screen readers. */
+data class ColorChoice(val name: String, val hex: String)
+
 /** Derives accessible fills from a category's base colour (WCAG 2 contrast). */
 object CategoryColors {
+    /** The first five are the seeded category colours. */
+    val CHOICES: List<ColorChoice> = listOf(
+        ColorChoice("Green", "#D1FAE5"),
+        ColorChoice("Blue", "#DBEAFE"),
+        ColorChoice("Red", "#FEE2E2"),
+        ColorChoice("Yellow", "#FEF3C7"),
+        ColorChoice("Cyan", "#CFFAFE"),
+        ColorChoice("Purple", "#E9D5FF"),
+        ColorChoice("Pink", "#FBCFE8"),
+        ColorChoice("Orange", "#FED7AA"),
+        ColorChoice("Lime", "#D9F99D"),
+        ColorChoice("Grey", "#E5E7EB"),
+    )
+
     const val MIN_TEXT_CONTRAST: Double = 4.5
     private const val BLACK = "#000000"
     private const val WHITE = "#FFFFFF"

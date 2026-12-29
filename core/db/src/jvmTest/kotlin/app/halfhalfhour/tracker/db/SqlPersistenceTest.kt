@@ -1,6 +1,7 @@
 package app.halfhalfhour.tracker.db
 
 import app.halfhalfhour.tracker.data.BlockLogger
+import app.halfhalfhour.tracker.data.MoveDirection
 import app.halfhalfhour.tracker.data.TrackerStore
 import app.halfhalfhour.tracker.model.Settings
 import app.halfhalfhour.tracker.testing.Fixtures
@@ -57,6 +58,16 @@ class SqlPersistenceTest {
         assertEquals(mapOf(day to 3), second.currentSleepRatings())
         val added = second.addAction("Guitar", second.allCategories().first().id).getOrThrow()
         assertTrue(first.allActions().none { it.id == added.id })
+    }
+
+    @Test fun CAT_18_order_survives_restart() {
+        val first = open().also { it.seedIfEmpty() }
+        first.moveAction(first.allActions().first { it.name == "Social" }.id, MoveDirection.UP).ok()
+        first.moveCategory(first.allCategories()[1].id, MoveDirection.UP).ok()
+        val second = open()
+        assertEquals(first.allCategories(), second.allCategories())
+        assertEquals("Health & Recovery", second.allCategories().first().name)
+        assertEquals(first.activeActions(), second.activeActions())
     }
 
     @Test fun replacing_a_block_keeps_one_row() {

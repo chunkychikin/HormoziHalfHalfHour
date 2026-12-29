@@ -70,6 +70,7 @@ fun DashboardScreen(
     tz: TimeZone,
     sleepRepository: SleepRatingRepository,
     showMessage: (String) -> Unit,
+    onEditOptions: () -> Unit,
 ) {
     val today = now.toLocalDateTime(tz).date
     val weeks = remember(data.blocks, today) { DashboardModels.weeks(data.blocks, today) }
@@ -80,6 +81,8 @@ fun DashboardScreen(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !trends, onClick = { trends = false }, label = { Text("This week") })
             FilterChip(selected = trends, onClick = { trends = true }, label = { Text("Trends") })
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onEditOptions) { Text("Edit options") }
         }
         if (trends) {
             TrendsSection(data, weeks, tz)

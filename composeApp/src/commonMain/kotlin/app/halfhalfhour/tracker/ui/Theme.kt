@@ -10,8 +10,11 @@ import app.halfhalfhour.tracker.model.Category
 data class CellColors(val fill: Color, val text: Color)
 
 @Composable
-fun categoryColors(category: Category): CellColors {
-    val palette = CategoryColors.palette(category.colorHex)
+fun categoryColors(category: Category): CellColors = categoryColors(category.colorHex)
+
+@Composable
+fun categoryColors(baseHex: String): CellColors {
+    val palette = CategoryColors.palette(baseHex)
     val pair = if (isSystemInDarkTheme()) palette.dark else palette.light
     return CellColors(hexColor(pair.fillHex), hexColor(pair.textHex))
 }

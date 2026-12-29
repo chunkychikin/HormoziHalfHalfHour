@@ -10,12 +10,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
+/** Which way to move an item in a list the user orders. */
+enum class MoveDirection { UP, DOWN }
+
 interface CategoryRepository {
     val categories: Flow<List<Category>>
     fun allCategories(): List<Category>
     fun addCategory(name: String, colorHex: String, description: String? = null, isLeak: Boolean = false): Result<Category>
     fun updateCategory(category: Category): Result<Category>
     fun archiveCategory(id: CategoryId): Result<Unit>
+    /** Offers the category for logging again. Refused if an active category took its name. */
+    fun restoreCategory(id: CategoryId): Result<Category>
+    /** Swaps the category with the active one above ([MoveDirection.UP]) or below it. No change at the ends. */
+    fun moveCategory(id: CategoryId, direction: MoveDirection): Result<Unit>
     fun deleteCategory(id: CategoryId): Result<Unit>
 }
 
@@ -25,8 +32,13 @@ interface ActionRepository {
     /** Actions offered for logging: not archived, in a category that is not archived. */
     fun activeActions(): List<Action>
     fun addAction(name: String, categoryId: CategoryId, isSleep: Boolean = false): Result<Action>
+    /** Saves changes. An action that changes category goes to the end of its new category. */
     fun updateAction(action: Action): Result<Action>
     fun archiveAction(id: ActionId): Result<Unit>
+    /** Offers the action for logging again. Refused if an active action took its name. */
+    fun restoreAction(id: ActionId): Result<Action>
+    /** Swaps the action with the active one above or below it in the same category. No change at the ends. */
+    fun moveAction(id: ActionId, direction: MoveDirection): Result<Unit>
     fun deleteAction(id: ActionId): Result<Unit>
 }
 

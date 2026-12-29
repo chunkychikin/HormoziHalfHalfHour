@@ -55,6 +55,7 @@ fun ActionPickerSheet(
     onPick: (Action) -> Unit,
     onClear: () -> Unit,
     onToggleFavourite: (Action) -> Unit,
+    onEditOptions: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -74,13 +75,16 @@ fun ActionPickerSheet(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (previous != null) {
-                        OutlinedButton(onClick = { onPick(previous) }) { Text("Same as previous: ${previous.name}") }
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        if (previous != null) {
+                            OutlinedButton(onClick = { onPick(previous) }) { Text("Same as previous: ${previous.name}") }
+                        }
                     }
                     if (canClear) {
                         TextButton(onClick = onClear) { Text("Clear") }
                     }
+                    TextButton(onClick = onEditOptions) { Text("Edit options") }
                 }
             }
             if (query.isNotBlank()) {

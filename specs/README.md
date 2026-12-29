@@ -11,7 +11,7 @@ Default test setup: time zone Australia/Sydney, slot length 15 min, seed data fr
 |---|---|---|
 | calc-dashboard.md | CALC-01..15 | 1 |
 | time.md | TIME-01..10 | 1 |
-| categories.md | CAT-01..10 | 1 (rules), 4 (UI) |
+| categories.md | CAT-01..19 | 1 (rules), 4 (Edit options, CAT-11..19, brought forward) |
 | logging.md | LOG-01..10 | 2 |
 | reminders.md | REM-01..05 | 2 |
 | dashboard-ui.md | DASH-01..07 | 3 |

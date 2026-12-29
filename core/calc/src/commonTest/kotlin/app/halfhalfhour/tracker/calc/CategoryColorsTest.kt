@@ -16,4 +16,13 @@ class CategoryColorsTest {
             assertTrue(p.dark.contrast >= CategoryColors.MIN_TEXT_CONTRAST, "$hex dark ${p.dark}")
         }
     }
+
+    @Test fun CAT_19_colour_choices_are_accessible_and_distinct() {
+        CategoryColors.CHOICES.forEach { choice ->
+            val p = CategoryColors.palette(choice.hex)
+            assertTrue(p.light.contrast >= CategoryColors.MIN_TEXT_CONTRAST, "${choice.name} light")
+            assertTrue(p.dark.contrast >= CategoryColors.MIN_TEXT_CONTRAST, "${choice.name} dark")
+        }
+        assertTrue(CategoryColors.CHOICES.map { it.hex }.toSet().size == CategoryColors.CHOICES.size)
+    }
 }

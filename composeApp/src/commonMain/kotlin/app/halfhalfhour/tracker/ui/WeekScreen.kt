@@ -53,6 +53,7 @@ fun WeekScreen(
     tz: TimeZone,
     controller: LogController,
     showMessage: (String) -> Unit,
+    onEditOptions: () -> Unit,
 ) {
     val today = now.toLocalDateTime(tz).date
     val thisWeek = TimeMath.weekStartOf(today)
@@ -125,6 +126,7 @@ fun WeekScreen(
                 picked = null
             },
             onToggleFavourite = { controller.toggleFavourite(it)?.let(showMessage) },
+            onEditOptions = onEditOptions,
             onDismiss = { picked = null },
         )
     }
