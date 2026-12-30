@@ -7,11 +7,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
-/** One bar of the category split. [lengthFraction] is relative to the longest bar. */
-data class CategoryBar(val category: Category, val hours: Double, val pctOfLogged: Double, val lengthFraction: Double)
+/** One slice of a pie. [startFraction] is how far round the circle it begins; [share] is how much it covers. */
+data class PieSlice(val category: Category, val hours: Double, val share: Double, val startFraction: Double)
 
-/** Where the week went: bars for categories with time logged, biggest first, and the rest by name. */
-data class CategorySplit(val bars: List<CategoryBar>, val empty: List<Category>)
+/** Where the week went: a slice for each category with time logged, biggest first, and the rest by name. */
+data class CategorySplit(val slices: List<PieSlice>, val empty: List<Category>)
 
 /** [heightFraction] is this segment's height relative to the tallest bar of the week. */
 data class BarSegment(val category: Category, val hours: Double, val heightFraction: Double)
@@ -43,20 +43,20 @@ object DashboardModels {
 
     fun previousWeek(weekStart: LocalDate): LocalDate = weekStart.minus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY)
 
-    /** Categories by hours, biggest first, ties in category order; those with no time are listed apart (DASH-03). */
+    /** Slices by hours, biggest first, ties in category order; categories with no time are listed apart (DASH-03). */
     fun categorySplit(summary: WeekSummary): CategorySplit {
         val (logged, empty) = summary.categoryRows.partition { it.totalHours > 0.0 }
-        val longest = logged.maxOfOrNull { it.totalHours } ?: 0.0
-        return CategorySplit(
-            bars = logged.sortedByDescending { it.totalHours }
-                .map { CategoryBar(it.category, it.totalHours, it.pctOfLogged, it.totalHours / longest) },
-            empty = empty.map { it.category },
-        )
+        return CategorySplit(slices(logged.map { it.category to it.totalHours }.sortedByDescending { it.second }), empty.map { it.category })
     }
 
-    /** Change in leak hours since [previous], or null when nothing was logged then (DASH-08). */
-    fun leakDelta(current: WeekSummary, previous: WeekSummary): Double? =
-        if (previous.totalHours > 0.0) current.leakHours - previous.leakHours else null
+    /** Pie slices for [hours] in the order given. */
+    fun slices(hours: List<Pair<Category, Double>>): List<PieSlice> {
+        val total = hours.sumOf { it.second }
+        var start = 0.0
+        return hours.map { (category, h) ->
+            PieSlice(category, h, h / total, start).also { start += it.share }
+        }
+    }
 
     /** A stacked bar per day of the week; categories with no time that day are left out (DASH-04). */
     fun dayBars(summary: WeekSummary): List<DayBar> {

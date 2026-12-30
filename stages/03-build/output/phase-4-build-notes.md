@@ -27,7 +27,7 @@ Brought forward at the owner's request after testing on Android. Planned, tested
 | CAT-19 | core/calc CategoryColorsTest |
 | CAT-20 | core/data EditOptionsTest (the Undo button itself: device check) |
 
-107 core tests, 0 failures (JVM).
+113 core tests, 0 failures (JVM).
 
 ## UI audit changes (29 Dec 2026)
 
@@ -40,3 +40,15 @@ The owner's screen audit scored 68/100 with 26 findings. Changes that alter earl
 - Archive can be undone from the message that follows it (CAT-20).
 - One set of drawn icons replaces text symbols (ui/Icons.kt).
 - Rows reflow at 200% text size instead of squeezing names.
+
+## 4c: Page structure (31 Dec 2026)
+
+Requested by the owner. Replaces some choices above:
+- Tabs are Dashboard, New and Profile. Today and Week are now views of one logging screen, with Month added (LogScreen.kt, DayView.kt, WeekView.kt, MonthView.kt).
+- The category ring is back in place of the bar list, with the new chart colours and a key.
+- The Dashboard leads with one takeaway (core/calc Insight.kt). Logged time is a small card.
+- Comparisons with last week stop at the same point of the week, so Monday is not compared with a full week.
+- "Edit actions" moved off the Dashboard to the gear on the logging screen.
+- Swiping deletes only unused items. Items with logged time are archived, because deleting them would change past weeks (CAT-06).
+- Profile has no real account data. The version is a constant in ProfileScreen.kt; keep it in step with androidApp/build.gradle.kts.
+- Fixed an earlier bug: in the week grid, empty and unlabelled blocks had no height, so they could not be seen or tapped.

@@ -1,5 +1,6 @@
 package app.halfhalfhour.tracker.calc
 
+import app.halfhalfhour.tracker.model.TimeBlock
 import app.halfhalfhour.tracker.testing.Fixtures
 import app.halfhalfhour.tracker.testing.Fixtures.Sydney
 import app.halfhalfhour.tracker.testing.Fixtures.WeekStart
@@ -8,10 +9,13 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
 class DashboardTest {
     private val store = Fixtures.seededStore()
@@ -49,23 +53,74 @@ class DashboardTest {
 
     @Test fun DASH_03_split_is_biggest_first_with_empty_categories_apart() {
         val split = DashboardModels.categorySplit(summary)
-        assertEquals(listOf("14 h 30 min", "14 h", "1 h 45 min", "15 min"), split.bars.map { Format.hours(it.hours) })
-        assertEquals("Health & Recovery", split.bars.first().category.name)
-        close(1.0, split.bars.first().lengthFraction)
-        close(14.0 / 14.5, split.bars[1].lengthFraction)
-        close(1.0, split.bars.sumOf { it.pctOfLogged })
+        assertEquals(listOf("14 h 30 min", "14 h", "1 h 45 min", "15 min"), split.slices.map { Format.hours(it.hours) })
+        assertEquals("Health & Recovery", split.slices.first().category.name)
+        close(0.0, split.slices.first().startFraction)
+        close(14.5 / 30.5, split.slices[1].startFraction)
+        close(1.0, split.slices.sumOf { it.share })
         assertEquals(listOf("Education/Upskilling"), split.empty.map { it.name })
         val empty = WeekSummaryCalculator.summarize(WeekStart, emptyList(), categories, actions, weekEnd, Sydney)
-        assertTrue(DashboardModels.categorySplit(empty).bars.isEmpty())
+        assertTrue(DashboardModels.categorySplit(empty).slices.isEmpty())
     }
 
-    @Test fun DASH_08_leaks_are_totalled_and_compared() {
+    @Test fun DASH_08_leaks_are_totalled() {
         close(14.0, summary.leakHours)
         close(14.0 / 30.5, summary.leakPctOfLogged)
-        val nothing = WeekSummaryCalculator.summarize(WeekStart, emptyList(), categories, actions, weekEnd, Sydney)
-        assertEquals(null, DashboardModels.leakDelta(summary, nothing))
-        close(-14.0, DashboardModels.leakDelta(nothing, summary)!!)
-        close(0.0, nothing.leakPctOfLogged)
+        assertEquals("Doomscroll", summary.topLeak?.action?.name)
+        assertTrue(summary.topFocus!!.let { !it.category.isLeak && !it.action.isSleep })
+        close(0.0, summarize(emptyList()).leakPctOfLogged)
+    }
+
+    private fun summarize(b: List<TimeBlock>) = WeekSummaryCalculator.summarize(WeekStart, b, categories, actions, weekEnd, Sydney)
+
+    /** [leaks] and [work] blocks of 15 minutes in the fixture week. */
+    private fun week(leaks: Int, work: Int): WeekSummary {
+        val start = instant(WeekStart, 0, 0)
+        val leak = Fixtures.actionNamed(actions, "Doomscroll")
+        val focus = Fixtures.actionNamed(actions, "Work")
+        return summarize((0 until leaks + work).map { TimeMath.blockAt(start + (15 * it).minutes, Sydney, 15, if (it < leaks) leak.id else focus.id) })
+    }
+
+    @Test fun DASH_09_one_takeaway_picks_what_matters_most() {
+        val none = summarize(emptyList())
+        assertEquals(Insight.NothingLogged, Insights.pick(none, summary))
+        val up = assertIs<Insight.LeaksUp>(Insights.pick(week(10, 10), week(5, 15)))
+        close(0.5, up.share); close(0.25, up.previousShare)
+        assertEquals("Doomscroll", up.top?.action?.name)
+        close(0.25, assertIs<Insight.LeaksDown>(Insights.pick(week(5, 15), week(10, 10))).share)
+        assertIs<Insight.LeaksHigh>(Insights.pick(week(5, 15), week(5, 15)))
+        assertEquals("Work", assertIs<Insight.HighOutput>(Insights.pick(week(0, 20), none)).focus.action.name)
+    }
+
+    @Test fun DASH_09_too_little_logged_is_not_compared() {
+        assertIs<Insight.HighOutput>(Insights.pick(week(0, 20), week(3, 3)))
+        assertIs<Insight.LeaksHigh>(Insights.pick(week(3, 3), week(0, 20)))
+    }
+
+    @Test fun DASH_10_a_week_in_progress_is_compared_with_the_same_point() {
+        val next = WeekStart.plus(7, DateTimeUnit.DAY)
+        // Monday 12:00: only last Monday's blocks before noon count.
+        val noon = Comparison.samePointLastWeek(next, blocks, categories, actions, instant(next, 12, 0), Sydney)
+        close(blocks.count { it.localDate == WeekStart && it.startMinute < 12 * 60 } * 0.25, noon.totalHours)
+        val finished = Comparison.samePointLastWeek(next, blocks, categories, actions, instant(next.plus(9, DateTimeUnit.DAY), 0, 0), Sydney)
+        close(30.5, finished.totalHours)
+    }
+
+    @Test fun LOG_14_month_shows_each_day_as_a_pie() {
+        val now = instant(LocalDate(2026, 12, 16), 9, 0)
+        val weeks = MonthGridBuilder.build(LocalDate(2026, 12, 20), Sydney, blocks, actions, categories, now)
+        assertEquals(LocalDate(2026, 11, 30), weeks.first().first().date)
+        assertEquals(LocalDate(2027, 1, 3), weeks.last().last().date)
+        val days = weeks.flatten().associateBy { it.date }
+        assertTrue(!days.getValue(LocalDate(2026, 11, 30)).inMonth)
+        val monday = days.getValue(WeekStart)
+        close(21.75, monday.hours)
+        close(sqrt(21.75 / 24), monday.sizeFraction)
+        close(1.0, monday.slices.sumOf { it.share })
+        assertEquals(4, monday.slices.size)
+        assertTrue(days.getValue(LocalDate(2026, 12, 16)).isToday)
+        assertTrue(days.getValue(LocalDate(2026, 12, 17)).isFuture)
+        close(0.0, days.getValue(LocalDate(2026, 12, 17)).sizeFraction)
     }
 
     @Test fun DASH_04_seven_bars_monday_tallest() {

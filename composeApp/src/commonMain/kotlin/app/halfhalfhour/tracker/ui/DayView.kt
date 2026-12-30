@@ -55,12 +55,8 @@ import app.halfhalfhour.tracker.calc.DayTimeline
 import app.halfhalfhour.tracker.calc.TimeMath
 import app.halfhalfhour.tracker.calc.TimelineRow
 import kotlin.time.Instant
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 
 private const val CONTEXT_ROWS_ABOVE_NOW = 3
 
@@ -69,7 +65,8 @@ private const val CONTEXT_ROWS_ABOVE_NOW = 3
  * range: drag, or tap another slot, to extend it (tap works without dragging, SC 2.5.7).
  */
 @Composable
-fun TodayScreen(
+fun DayView(
+    date: LocalDate,
     data: TrackerData,
     now: Instant,
     tz: TimeZone,
@@ -77,15 +74,13 @@ fun TodayScreen(
     showMessage: (String) -> Unit,
     onEditOptions: () -> Unit,
 ) {
-    val today = now.toLocalDateTime(tz).date
-    var date by remember { mutableStateOf(today) }
     val rows = remember(date, data, now) {
         DayTimeline.build(date, tz, data.settings.slotMinutes, data.blocks, data.actions, data.categories, now)
     }
     var anchor by remember(date) { mutableStateOf<Int?>(null) }
     var end by remember(date) { mutableStateOf<Int?>(null) }
     var rangeMode by remember(date) { mutableStateOf(false) }
-    var pickerOpen by remember { mutableStateOf(false) }
+    var pickerOpen by remember(date) { mutableStateOf(false) }
     val selected = remember(rows, anchor, end) {
         val a = anchor
         if (a == null) emptyList() else DayTimeline.range(rows, a, end ?: a)
@@ -114,7 +109,6 @@ fun TodayScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        DayHeader(date, today, onDate = { date = it; reset() })
         Box(Modifier.weight(1f)) {
             SlotList(rows, listState, selectedStarts, onTap = ::tap, onStartRange = ::startRange, onDragTo = { i ->
                 if (rangeMode) { end = i }
@@ -151,26 +145,6 @@ fun TodayScreen(
             onEditOptions = onEditOptions,
             onDismiss = { if (rangeMode) { pickerOpen = false } else { reset() } },
         )
-    }
-}
-
-@Composable
-private fun DayHeader(date: LocalDate, today: LocalDate, onDate: (LocalDate) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { onDate(date.minus(1, DateTimeUnit.DAY)) }) {
-                Icon(Icons.Previous, contentDescription = null)
-                Text("Prev")
-            }
-        Text(
-            if (date == today) "Today, ${Labels.day(date)}" else Labels.day(date),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (date != today) TextButton(onClick = { onDate(today) }) { Text("Today") }
-        TextButton(onClick = { onDate(date.plus(1, DateTimeUnit.DAY)) }, enabled = date < today) {
-                Text("Next")
-                Icon(Icons.Next, contentDescription = null)
-            }
     }
 }
 

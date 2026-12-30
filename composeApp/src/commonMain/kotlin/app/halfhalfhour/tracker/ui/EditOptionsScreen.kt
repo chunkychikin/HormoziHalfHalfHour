@@ -43,10 +43,12 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,8 +66,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -74,6 +78,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import app.halfhalfhour.tracker.calc.CategoryColors
 import app.halfhalfhour.tracker.calc.EditOptions
+import app.halfhalfhour.tracker.calc.Format
+import app.halfhalfhour.tracker.calc.Removal
 import app.halfhalfhour.tracker.model.Action
 import app.halfhalfhour.tracker.model.Category
 import app.halfhalfhour.tracker.model.CategoryId
@@ -81,6 +87,9 @@ import kotlinx.coroutines.launch
 
 /** Above this luminance a black tick has more contrast than a white one. */
 private const val TICK_FLIP_LUMINANCE = 0.18f
+
+/** An item swiped away, waiting for the confirmation. */
+private data class Removing(val name: String, val removal: Removal, val delete: () -> String?, val archive: () -> String?, val restore: () -> String?)
 
 /** Which form is open on top of the list. */
 private sealed interface Editing {
@@ -92,7 +101,7 @@ private sealed interface Editing {
 
 /**
  * Add, rename, reorder, recolour, archive and restore the actions and categories offered when
- * logging (CAT-11..20). A full-screen dialog, so it can open over the logging sheet and closing
+ * logging (CAT-11..21). A full-screen dialog, so it can open over the logging sheet and closing
  * it returns to the same place.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,6 +118,19 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
             val result = snackbar.showSnackbar("$name archived", actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) show(restore())
         }
+    }
+    var removing by remember { mutableStateOf<Removing?>(null) }
+    val removeAction: (Action) -> Unit = { a ->
+        removing = Removing(
+            a.name, EditOptions.removal(a, data.blocks),
+            { controller.deleteAction(a) }, { controller.archiveAction(a) }, { controller.restoreAction(a) },
+        )
+    }
+    val removeCategory: (Category) -> Unit = { c ->
+        removing = Removing(
+            c.name, EditOptions.removal(c, data.actions, data.blocks),
+            { controller.deleteCategory(c) }, { controller.archiveCategory(c) }, { controller.restoreCategory(c) },
+        )
     }
     val listState = rememberLazyListState()
     val reorder = remember { ReorderState(listState) }
@@ -128,6 +150,14 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
                 state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 4.dp, bottom = 24.dp),
             ) {
+                item(key = "hint") {
+                    Text(
+                        "Swipe a row left to delete it.",
+                        Modifier.padding(bottom = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 content.groups.forEachIndexed { ci, group ->
                     val category = group.category
                     item(key = "c${category.id.value}") {
@@ -139,6 +169,7 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
                                 count = content.groups.size,
                                 onEdit = { editing = Editing.OneCategory(category) },
                                 onMove = { show(controller.moveCategory(category, it)) },
+                                onRemove = { removeCategory(category) },
                             )
                             HorizontalDivider(Modifier.padding(end = 12.dp))
                         }
@@ -157,6 +188,7 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
                                 count = shown.size,
                                 onEdit = { editing = Editing.OneAction(action) },
                                 onMove = { show(controller.moveAction(action, it)) },
+                                onRemove = { removeAction(action) },
                                 drag = DragCallbacks(
                                     onStart = { reorder.start(key, saved) },
                                     onDrag = reorder::dragBy,
@@ -166,9 +198,9 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
                                         }
                                     },
                                 ),
+                                isLifted = isDragged,
                                 modifier = if (isDragged) {
                                     Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offsetY }
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                                 } else {
                                     Modifier.animateItem()
                                 },
@@ -214,6 +246,17 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
             }
         }
 
+        removing?.let { r ->
+            RemoveDialog(r, onClose = { removing = null }) { undoable ->
+                val error = if (undoable) r.archive() else r.delete()
+                removing = null
+                when {
+                    error != null -> show(error)
+                    undoable -> archived(r.name, r.restore)
+                    else -> show("${r.name} deleted")
+                }
+            }
+        }
         val categories = content.groups.map { it.category }
         val close = { editing = null }
         when (val e = editing) {
@@ -226,6 +269,29 @@ fun EditOptionsScreen(data: TrackerData, controller: OptionsController, onClose:
     }
 }
 
+/** Confirms a swipe (CAT-21). Items with logged time are archived, so the history behind the charts stays. */
+@Composable
+private fun RemoveDialog(r: Removing, onClose: () -> Unit, onConfirm: (undoable: Boolean) -> Unit) {
+    val archive = r.removal as? Removal.Archive
+    val text = when {
+        archive == null -> "It has never been used, so nothing else changes. This can't be undone."
+        archive.hours > 0.0 -> "It has ${Format.hours(archive.hours)} logged. It will go from your list, but the logged time stays in your dashboard. You can bring it back from Archived."
+        else -> "It will go from your list with its actions. You can bring it back from Archived."
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(if (archive == null) "Delete ${r.name}?" else "Remove ${r.name}?") },
+        text = { Text(text) },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(archive != null) },
+                colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError),
+            ) { Text(if (archive == null) "Delete" else "Remove") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
+}
+
 private class DragCallbacks(val onStart: () -> Unit, val onDrag: (Float) -> Unit, val onDrop: () -> Unit)
 
 @Composable
@@ -235,7 +301,7 @@ private fun IconLabel(icon: ImageVector, text: String) {
     Text(text)
 }
 
-/** One category (with [category] set) or action. Tap to edit; the button at the end reorders. */
+/** One category (with [category] set) or action. Tap to edit, swipe left to delete; the button at the end reorders. */
 @Composable
 private fun OptionRow(
     name: String,
@@ -244,21 +310,44 @@ private fun OptionRow(
     count: Int,
     onEdit: () -> Unit,
     onMove: (Int) -> Unit,
+    onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     drag: DragCallbacks? = null,
+    isLifted: Boolean = false,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Edit $name", role = Role.Button, onClick = onEdit)
-                .semantics { if (category != null) heading() },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (category != null) CategoryDot(category)
-            Spacer(Modifier.width(if (category != null) 12.dp else 26.dp))
-            Text(name, Modifier.weight(1f), style = if (category != null) sectionStyle() else MaterialTheme.typography.bodyLarge)
-            Icon(Icons.Edit, contentDescription = null, Modifier.padding(horizontal = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+    val swipe = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    val rowColor = if (isLifted) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.background
+    SwipeToDismissBox(
+        state = swipe,
+        modifier = modifier,
+        enableDismissFromStartToEnd = false,
+        // The row slides back at once; the confirmation decides what happens to it.
+        onDismiss = { onRemove(); scope.launch { swipe.reset() } },
+        backgroundContent = {
+            Row(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) { Icon(Icons.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer) }
+        },
+    ) {
+        Row(Modifier.fillMaxWidth().background(rowColor), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Edit $name", role = Role.Button, onClick = onEdit)
+                    .semantics {
+                        if (category != null) heading()
+                        customActions = listOf(CustomAccessibilityAction("Delete $name") { onRemove(); true })
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (category != null) CategoryDot(category)
+                Spacer(Modifier.width(if (category != null) 12.dp else 26.dp))
+                Text(name, Modifier.weight(1f), style = if (category != null) sectionStyle() else MaterialTheme.typography.bodyLarge)
+                Icon(Icons.Edit, contentDescription = null, Modifier.padding(horizontal = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+            ReorderButton(name, index, count, onMove, drag)
         }
-        ReorderButton(name, index, count, onMove, drag)
     }
 }
 

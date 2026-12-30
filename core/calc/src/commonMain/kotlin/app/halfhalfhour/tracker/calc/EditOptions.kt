@@ -17,7 +17,28 @@ data class EditOptionsContent(
     val archivedActions: List<ArchivedAction>,
 )
 
+/** What removing an item can do. Anything with history is archived, never deleted (CAT-06, CAT-21). */
+sealed interface Removal {
+    data object Delete : Removal
+
+    /** [hours] is the time logged that must be kept. */
+    data class Archive(val hours: Double) : Removal
+}
+
 object EditOptions {
+    private const val MINUTES_PER_HOUR = 60.0
+
+    fun removal(action: Action, blocks: List<TimeBlock>): Removal {
+        val logged = blocks.filter { it.actionId == action.id }
+        return if (logged.isEmpty()) Removal.Delete else Removal.Archive(logged.sumOf { it.durationMinutes } / MINUTES_PER_HOUR)
+    }
+
+    /** A category can only be deleted once it has no actions, archived ones included. */
+    fun removal(category: Category, actions: List<Action>, blocks: List<TimeBlock>): Removal {
+        val ids = actions.filter { it.categoryId == category.id }.map { it.id }.toSet()
+        return if (ids.isEmpty()) Removal.Delete else Removal.Archive(blocks.filter { it.actionId in ids }.sumOf { it.durationMinutes } / MINUTES_PER_HOUR)
+    }
+
     fun content(categories: List<Category>, actions: List<Action>, blocks: List<TimeBlock>): EditOptionsContent {
         val (archived, active) = categories.sortedBy { it.priority }.partition { it.archived }
         val ordered = actions.sortedBy { it.priority }

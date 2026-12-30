@@ -20,7 +20,8 @@ Rules are core/data and core/calc (Phase 1). CAT-11 onwards cover the Edit actio
 | CAT-14 | Changing category goes to the end | move Ps5 to Life / Admin | open picker | Ps5 is last in Life / Admin |
 | CAT-15 | Restore archived items | Ps5 archived | restore | offered again; refused if an active action took the name |
 | CAT-16 | Delete only from the archive | archived: Ps5 (has blocks), Typo (none) | open the archived list | Delete is offered for Typo only |
-| CAT-17 | Two ways in | app open | open the logging sheet, or the Dashboard tab | "Edit actions" is to the right of the "Repeat" button, and at the top right of the Dashboard; closing returns to the same place |
+| CAT-17 | Two ways in | app open | open the logging sheet, or the gear on the logging screen | "Edit actions" is to the right of the "Repeat" button, and in Logging settings; closing returns to the same place |
 | CAT-18 | Order survives restart | actions and categories reordered | reopen app | same order |
 | CAT-19 | Colour choices are accessible | every colour offered | derive fills and chart colours | text contrast at least 4.5:1 in both themes; chart colours at least 3:1 on the background, and every pair clearly different |
 | CAT-20 | Undo archive | Ps5 active | archive it, tap Undo | offered again in its category |
+| CAT-21 | Swipe to delete | Ps5 (has blocks), Typo (none) | swipe the row left, confirm | nothing changes before the confirmation; Typo is deleted; Ps5 is archived, its logged time still counts, and Undo is offered |

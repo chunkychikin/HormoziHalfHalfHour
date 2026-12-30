@@ -49,6 +49,12 @@ data class WeekSummary(
 
     val leakPctOfLogged: Double get() = if (totalHours <= 0.0) 0.0 else leakHours / totalHours
 
+    /** The leak that took the most time, when it is among the top actions. */
+    val topLeak: ActionRow? get() = topActions.firstOrNull { it.category.isLeak }
+
+    /** The most time spent on something that is neither a leak nor sleep. */
+    val topFocus: ActionRow? get() = topActions.firstOrNull { !it.category.isLeak && !it.action.isSleep }
+
     val topAction: Action? get() = topActions.firstOrNull()?.action
 }
 

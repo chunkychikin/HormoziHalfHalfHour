@@ -7,7 +7,12 @@ import app.halfhalfhour.tracker.model.TimeBlock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** Change from the previous week for one category. */
 data class CategoryDelta(
@@ -35,6 +40,28 @@ object Comparison {
                 pctPointsOfLoggedDelta = ((c?.pctOfLogged ?: 0.0) - (p?.pctOfLogged ?: 0.0)) * PERCENT,
             )
         }
+    }
+
+    /**
+     * The week before [weekStart], cut off at the same point as [now], so a week in progress is
+     * compared like with like. A finished week is compared with the whole week before it.
+     */
+    fun samePointLastWeek(
+        weekStart: LocalDate,
+        blocks: List<TimeBlock>,
+        categories: List<Category>,
+        actions: List<Action>,
+        now: Instant,
+        tz: TimeZone,
+    ): WeekSummary {
+        val local = now.toLocalDateTime(tz)
+        val cutoff = if (TimeMath.weekStartOf(local.date) == weekStart) {
+            LocalDateTime(local.date.minus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY), local.time).toInstant(tz)
+        } else {
+            TimeMath.dayStart(weekStart, tz)
+        }
+        val previous = weekStart.minus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY)
+        return WeekSummaryCalculator.summarize(previous, blocks.filter { it.startInstant < cutoff }, categories, actions, cutoff, tz)
     }
 
     /** Category hours for every week from [firstWeek] to [lastWeek] inclusive (both Mondays). */

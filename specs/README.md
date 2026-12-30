@@ -11,10 +11,11 @@ Default test setup: time zone Australia/Sydney, slot length 15 min, seed data fr
 |---|---|---|
 | calc-dashboard.md | CALC-01..15 | 1 |
 | time.md | TIME-01..10 | 1 |
-| categories.md | CAT-01..20 | 1 (rules), 4 (Edit actions, CAT-11..20, brought forward) |
-| logging.md | LOG-01..11 | 2 |
+| categories.md | CAT-01..21 | 1 (rules), 4 (Edit actions, CAT-11..21, brought forward) |
+| logging.md | LOG-01..14 | 2 |
 | reminders.md | REM-01..05 | 2 |
-| dashboard-ui.md | DASH-01..08 | 3 |
+| dashboard-ui.md | DASH-01..11 | 3 |
+| profile.md | PROF-01..04 | 4 (skeleton) |
 | sleep.md | SLEEP-01..06 | 3 |
 | reflection-leaks.md | REFL-01..04, LEAK-01..05 | 4 |
 

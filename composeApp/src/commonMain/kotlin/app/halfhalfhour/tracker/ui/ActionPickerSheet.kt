@@ -43,9 +43,6 @@ import app.halfhalfhour.tracker.calc.ActionPicker
 import app.halfhalfhour.tracker.model.Action
 import app.halfhalfhour.tracker.model.Category
 
-/** From this text size the repeat and edit buttons no longer fit side by side. */
-private const val STACK_FONT_SCALE = 1.5f
-
 /**
  * Bottom sheet for choosing what a slot (or a range of slots) was spent on. Favourites and every
  * category scroll; recent actions and the repeat button stay at the bottom, within thumb reach

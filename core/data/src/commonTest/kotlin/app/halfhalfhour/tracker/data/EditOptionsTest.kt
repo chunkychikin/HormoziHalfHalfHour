@@ -1,5 +1,7 @@
 package app.halfhalfhour.tracker.data
 
+import app.halfhalfhour.tracker.calc.TimeMath
+import app.halfhalfhour.tracker.calc.Removal
 import app.halfhalfhour.tracker.calc.ActionPicker
 import app.halfhalfhour.tracker.calc.EditOptions
 import app.halfhalfhour.tracker.testing.Fixtures
@@ -82,6 +84,16 @@ class EditOptionsTest {
         store.updateAction(action("Ps5").copy(categoryId = category(life).id)).ok()
         assertEquals("Ps5", names(life).last())
         assertFalse("Ps5" in names(leaks))
+    }
+
+    @Test fun CAT_21_only_items_without_history_are_deleted() {
+        val ps5 = action("Ps5")
+        assertEquals(Removal.Delete, EditOptions.removal(ps5, emptyList()))
+        val block = TimeMath.blockAt(Fixtures.instant(Fixtures.WeekStart, 9, 0), Fixtures.Sydney, 15, ps5.id)
+        assertEquals(Removal.Archive(0.25), EditOptions.removal(ps5, listOf(block)))
+        val category = store.allCategories().first { it.id == ps5.categoryId }
+        assertEquals(Removal.Archive(0.25), EditOptions.removal(category, store.allActions(), listOf(block)))
+        assertEquals(Removal.Delete, EditOptions.removal(category, emptyList(), listOf(block)))
     }
 
     @Test fun CAT_20_undoing_an_archive_puts_the_action_back_where_it_was() {

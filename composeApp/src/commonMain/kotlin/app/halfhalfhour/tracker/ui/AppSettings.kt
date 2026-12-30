@@ -3,12 +3,8 @@ package app.halfhalfhour.tracker.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,9 +31,9 @@ import kotlinx.datetime.TimeZone
 
 private val GAP_HOURS = 1..12
 
-/** Reminder status and the few settings Phase 2 needs (REM-05). */
+/** Settings for the app as a whole: reminders and when to keep quiet (REM-05). Opened from Profile. */
 @Composable
-fun SettingsScreen(
+fun AppSettings(
     settings: Settings,
     tz: TimeZone,
     repository: SettingsRepository,
@@ -48,8 +44,8 @@ fun SettingsScreen(
     val next by coordinator.nextReminder.collectAsState()
     LaunchedEffect(Unit) { scheduler.refreshPermission() }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Reminders", style = MaterialTheme.typography.titleLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Reminders", style = sectionStyle())
         val window = "${settings.sleepWindowStart}–${settings.sleepWindowEnd}"
         when (permission) {
             ReminderPermission.GRANTED -> {
@@ -74,7 +70,7 @@ fun SettingsScreen(
         )
 
         HorizontalDivider()
-        Text("Sleep window", style = MaterialTheme.typography.titleLarge)
+        Text("Sleep window", style = sectionStyle())
         Text("No reminders between these times.", style = MaterialTheme.typography.bodyMedium)
         val step = settings.slotMinutes
         Stepper(
@@ -89,10 +85,6 @@ fun SettingsScreen(
             onDecrease = { repository.updateSettings(settings.copy(sleepWindowEnd = TimeMath.shiftTime(settings.sleepWindowEnd, -step))) },
             onIncrease = { repository.updateSettings(settings.copy(sleepWindowEnd = TimeMath.shiftTime(settings.sleepWindowEnd, step))) },
         )
-
-        HorizontalDivider()
-        Text("Blocks", style = MaterialTheme.typography.titleLarge)
-        Text("Each block is ${settings.slotMinutes} minutes.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 

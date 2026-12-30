@@ -39,6 +39,9 @@ fun hexColor(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toL
 /** Name of the button and screen for changing actions and their categories. */
 const val EDIT_ACTIONS: String = "Edit actions"
 
+/** From this text size, side-by-side and overlaid text no longer fits and layouts stack instead. */
+const val STACK_FONT_SCALE: Float = 1.5f
+
 /** Section headings inside a list: a step above the rows under them. */
 @Composable
 fun sectionStyle(): TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
