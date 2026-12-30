@@ -35,6 +35,7 @@ val appModule = module {
     single { BlockLogger(get()) { TimeZone.currentSystemDefault() } }
     single { ReminderCoordinator(get(), get(), get(), get()) }
     single { app.halfhalfhour.tracker.ui.LogController(get(), get()) }
+    single { app.halfhalfhour.tracker.ui.OptionsController(get()) }
 }
 
 private var koinStarted = false

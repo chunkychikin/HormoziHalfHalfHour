@@ -1,5 +1,6 @@
 package app.halfhalfhour.tracker.calc
 
+import app.halfhalfhour.tracker.model.TimeBlock
 import app.halfhalfhour.tracker.testing.Fixtures
 import app.halfhalfhour.tracker.testing.Fixtures.Sydney
 import app.halfhalfhour.tracker.testing.Fixtures.WeekStart
@@ -8,10 +9,13 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
 class DashboardTest {
     private val store = Fixtures.seededStore()
@@ -31,24 +35,92 @@ class DashboardTest {
     }
 
     @Test fun DASH_02_headline_figures_format_like_the_sheet() {
-        assertEquals("30.5 h", Format.hours(summary.totalHours))
+        assertEquals("30 h 30 min", Format.hours(summary.totalHours))
         assertEquals("18.2%", Format.percent(summary.pctOfWeekLogged))
-        assertEquals("137.5 h", Format.hours(summary.unloggedHours))
+        assertEquals("137 h 30 min", Format.hours(summary.unloggedHours))
         assertEquals("Health & Recovery", summary.topCategory?.name)
         assertEquals("Doomscroll", summary.topAction?.name)
     }
 
-    @Test fun DASH_03_donut_has_4_slices_and_zero_category_only_in_legend() {
-        val slices = DashboardModels.donut(summary)
-        assertEquals(4, slices.size)
-        assertTrue(slices.none { it.category.name == "Education/Upskilling" })
-        assertTrue(summary.categoryRows.any { it.category.name == "Education/Upskilling" && it.totalHours == 0.0 })
-        close(1.0, slices.sumOf { it.fraction })
-        close(0.0, slices.first().startFraction)
-        close(slices[0].fraction, slices[1].startFraction)
-        assertEquals(listOf("1.75 h", "14.5 h", "14 h", "0.25 h"), slices.map { Format.hours(it.hours) })
+    @Test fun DASH_02_percentages_shown_together_share_a_basis() {
+        val tuesday = WeekSummaryCalculator.summarize(WeekStart, blocks, categories, actions, instant(LocalDate(2026, 12, 15), 12, 0), Sydney)
+        close(30.5 / 36.0, tuesday.pctOfElapsedLogged)
+        close(1.0, tuesday.pctOfElapsedLogged + tuesday.unloggedHours / tuesday.hoursElapsed)
+        assertTrue(!tuesday.isWeekOver)
+        assertTrue(summary.isWeekOver)
+        close(summary.pctOfWeekLogged, summary.pctOfElapsedLogged)
+    }
+
+    @Test fun DASH_03_split_is_biggest_first_with_empty_categories_apart() {
+        val split = DashboardModels.categorySplit(summary)
+        assertEquals(listOf("14 h 30 min", "14 h", "1 h 45 min", "15 min"), split.slices.map { Format.hours(it.hours) })
+        assertEquals("Health & Recovery", split.slices.first().category.name)
+        close(0.0, split.slices.first().startFraction)
+        close(14.5 / 30.5, split.slices[1].startFraction)
+        close(1.0, split.slices.sumOf { it.share })
+        assertEquals(listOf("Education/Upskilling"), split.empty.map { it.name })
         val empty = WeekSummaryCalculator.summarize(WeekStart, emptyList(), categories, actions, weekEnd, Sydney)
-        assertTrue(DashboardModels.donut(empty).isEmpty())
+        assertTrue(DashboardModels.categorySplit(empty).slices.isEmpty())
+    }
+
+    @Test fun DASH_08_leaks_are_totalled() {
+        close(14.0, summary.leakHours)
+        close(14.0 / 30.5, summary.leakPctOfLogged)
+        assertEquals("Doomscroll", summary.topLeak?.action?.name)
+        assertTrue(summary.topFocus!!.let { !it.category.isLeak && !it.action.isSleep })
+        close(0.0, summarize(emptyList()).leakPctOfLogged)
+    }
+
+    private fun summarize(b: List<TimeBlock>) = WeekSummaryCalculator.summarize(WeekStart, b, categories, actions, weekEnd, Sydney)
+
+    /** [leaks] and [work] blocks of 15 minutes in the fixture week. */
+    private fun week(leaks: Int, work: Int): WeekSummary {
+        val start = instant(WeekStart, 0, 0)
+        val leak = Fixtures.actionNamed(actions, "Doomscroll")
+        val focus = Fixtures.actionNamed(actions, "Work")
+        return summarize((0 until leaks + work).map { TimeMath.blockAt(start + (15 * it).minutes, Sydney, 15, if (it < leaks) leak.id else focus.id) })
+    }
+
+    @Test fun DASH_09_one_takeaway_picks_what_matters_most() {
+        val none = summarize(emptyList())
+        assertEquals(Insight.NothingLogged, Insights.pick(none, summary))
+        val up = assertIs<Insight.LeaksUp>(Insights.pick(week(10, 10), week(5, 15)))
+        close(0.5, up.share); close(0.25, up.previousShare)
+        assertEquals("Doomscroll", up.top?.action?.name)
+        close(0.25, assertIs<Insight.LeaksDown>(Insights.pick(week(5, 15), week(10, 10))).share)
+        assertIs<Insight.LeaksHigh>(Insights.pick(week(5, 15), week(5, 15)))
+        assertEquals("Work", assertIs<Insight.HighOutput>(Insights.pick(week(0, 20), none)).focus.action.name)
+    }
+
+    @Test fun DASH_09_too_little_logged_is_not_compared() {
+        assertIs<Insight.HighOutput>(Insights.pick(week(0, 20), week(3, 3)))
+        assertIs<Insight.LeaksHigh>(Insights.pick(week(3, 3), week(0, 20)))
+    }
+
+    @Test fun DASH_10_a_week_in_progress_is_compared_with_the_same_point() {
+        val next = WeekStart.plus(7, DateTimeUnit.DAY)
+        // Monday 12:00: only last Monday's blocks before noon count.
+        val noon = Comparison.samePointLastWeek(next, blocks, categories, actions, instant(next, 12, 0), Sydney)
+        close(blocks.count { it.localDate == WeekStart && it.startMinute < 12 * 60 } * 0.25, noon.totalHours)
+        val finished = Comparison.samePointLastWeek(next, blocks, categories, actions, instant(next.plus(9, DateTimeUnit.DAY), 0, 0), Sydney)
+        close(30.5, finished.totalHours)
+    }
+
+    @Test fun LOG_14_month_shows_each_day_as_a_pie() {
+        val now = instant(LocalDate(2026, 12, 16), 9, 0)
+        val weeks = MonthGridBuilder.build(LocalDate(2026, 12, 20), Sydney, blocks, actions, categories, now)
+        assertEquals(LocalDate(2026, 11, 30), weeks.first().first().date)
+        assertEquals(LocalDate(2027, 1, 3), weeks.last().last().date)
+        val days = weeks.flatten().associateBy { it.date }
+        assertTrue(!days.getValue(LocalDate(2026, 11, 30)).inMonth)
+        val monday = days.getValue(WeekStart)
+        close(21.75, monday.hours)
+        close(sqrt(21.75 / 24), monday.sizeFraction)
+        close(1.0, monday.slices.sumOf { it.share })
+        assertEquals(4, monday.slices.size)
+        assertTrue(days.getValue(LocalDate(2026, 12, 16)).isToday)
+        assertTrue(days.getValue(LocalDate(2026, 12, 17)).isFuture)
+        close(0.0, days.getValue(LocalDate(2026, 12, 17)).sizeFraction)
     }
 
     @Test fun DASH_04_seven_bars_monday_tallest() {
@@ -77,7 +149,7 @@ class DashboardTest {
         assertEquals("−6 h", Format.signedHours(deltas.getValue(leaks.id).hoursDelta))
         assertEquals("−13.2 pp", Format.signedPoints(deltas.getValue(leaks.id).pctPointsOfLoggedDelta))
         val health = Fixtures.categoryNamed(categories, "Health & Recovery")
-        assertEquals("0", Format.signedHours(deltas.getValue(health.id).hoursDelta).removeSuffix(" h"))
+        assertEquals("no change", Format.signedHours(deltas.getValue(health.id).hoursDelta))
         assertEquals("+11.6 pp", Format.signedPoints(deltas.getValue(health.id).pctPointsOfLoggedDelta))
     }
 
@@ -104,10 +176,15 @@ class DashboardTest {
     }
 
     @Test fun format_rounding_and_empty() {
-        assertEquals("0 h", Format.hours(0.0))
-        assertEquals("21.75 h", Format.hours(21.75))
+        assertEquals("0 min", Format.hours(0.0))
+        assertEquals("21 h 45 min", Format.hours(21.75))
+        assertEquals("45 min", Format.hours(0.75))
+        assertEquals("30 h", Format.hours(29.9999))
+        assertEquals("21:45", Format.clock(21.75))
+        assertEquals("0:05", Format.clock(5 / 60.0))
+        assertEquals("−45 min", Format.signedHours(-0.75))
         assertEquals("0%", Format.percent(0.0))
-        assertEquals("+1.5 h", Format.signedHours(1.5))
+        assertEquals("+1 h 30 min", Format.signedHours(1.5))
         assertEquals("0 pp", Format.signedPoints(0.04))
         assertEquals("37 min", Format.minutes(37.4166))
         assertEquals("-", Format.minutes(null))

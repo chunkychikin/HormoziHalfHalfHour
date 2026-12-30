@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,32 +35,30 @@ import app.halfhalfhour.tracker.calc.DayTimeline
 import app.halfhalfhour.tracker.calc.TimeMath
 import app.halfhalfhour.tracker.calc.TimelineRow
 import app.halfhalfhour.tracker.calc.WeekGridBuilder
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 private val HOUR_COLUMN = 40.dp
 private val CELL_HEIGHT = 24.dp
 
 /** The week as a 7-column grid, one row per slot (LOG-09). Tap a cell to log or change it. */
 @Composable
-fun WeekScreen(
+fun WeekView(
+    weekStart: LocalDate,
     data: TrackerData,
     now: Instant,
     tz: TimeZone,
     controller: LogController,
     showMessage: (String) -> Unit,
+    onEditOptions: () -> Unit,
 ) {
     val today = now.toLocalDateTime(tz).date
-    val thisWeek = TimeMath.weekStartOf(today)
-    var weekStart by remember { mutableStateOf(thisWeek) }
     val grid = remember(weekStart, data, now) {
         WeekGridBuilder.build(weekStart, tz, data.settings.slotMinutes, data.blocks, data.actions, data.categories, now)
     }
-    var picked by remember { mutableStateOf<Pair<Int, TimelineRow>?>(null) }
+    var picked by remember(weekStart) { mutableStateOf<Pair<Int, TimelineRow>?>(null) }
     val listState = rememberLazyListState()
     LaunchedEffect(weekStart) {
         val todayIndex = TimeMath.dayIndex(weekStart, today)
@@ -68,21 +66,13 @@ fun WeekScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { weekStart = weekStart.minus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY) }) { Text("‹ Prev") }
-            Text("Week of ${Labels.day(weekStart)}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (weekStart != thisWeek) TextButton(onClick = { weekStart = thisWeek }) { Text("This week") }
-            TextButton(
-                onClick = { weekStart = weekStart.plus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY) },
-                enabled = weekStart < thisWeek,
-            ) { Text("Next ›") }
-        }
         Row(Modifier.fillMaxWidth().padding(end = 4.dp)) {
             Box(Modifier.width(HOUR_COLUMN))
             grid.days.forEach { day ->
                 Text(
                     Labels.dayShort(day),
                     Modifier.weight(1f),
+                    softWrap = false,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal,
@@ -100,7 +90,7 @@ fun WeekScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     gridRow.cells.forEachIndexed { dayIndex, cell ->
-                        WeekCell(cell, Modifier.weight(1f)) { cell?.let { picked = dayIndex to it } }
+                        WeekCell(cell, Modifier.weight(1f).fillMaxHeight()) { cell?.let { picked = dayIndex to it } }
                     }
                 }
             }
@@ -113,7 +103,7 @@ fun WeekScreen(
         val fallback = DayTimeline.lastActionBefore(data.blocks, column.first().slot.startInstant, data.actions)
         ActionPickerSheet(
             data = data,
-            title = "${Labels.day(cell.slot.localDate)}, ${cell.slot.label}",
+            time = "${Labels.day(cell.slot.localDate)}, ${TimeMath.rangeLabel(cell.slot, cell.slot, tz)}",
             previous = DayTimeline.previousAction(column, index, fallback),
             canClear = cell.block != null,
             onPick = { action ->
@@ -125,6 +115,7 @@ fun WeekScreen(
                 picked = null
             },
             onToggleFavourite = { controller.toggleFavourite(it)?.let(showMessage) },
+            onEditOptions = onEditOptions,
             onDismiss = { picked = null },
         )
     }

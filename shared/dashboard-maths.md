@@ -23,4 +23,14 @@ Notation: a week W is Monday 00:00 to next Monday 00:00 local time. A logged blo
 | Leak budget | per leak action: hours this week vs weekly_budget_minutes / 60; over when hours > budget |
 | Sleep hours, night | sum of is_sleep blocks attributed to wake date (see specs/sleep.md) |
 
-Display: hours to 2 decimals or h:mm. Percentages to 1 decimal. Do not round before summing.
+Display: time as hours and minutes (30 h 30 min; 21:45 in tight spaces). Every percentage says what it is a share of. Percentages to 1 decimal. Do not round before summing.
+
+## The one takeaway (DASH-09)
+Leak share = leak hours / logged hours. "Before" is the same point last week (DASH-10). The first rule that fits wins:
+1. Nothing logged: prompt to log.
+2. Leak share up by 5 points or more: work on this, naming the biggest leak.
+3. Leak share down by 5 points or more: going well.
+4. Leak share 10% or more: work on this, naming the biggest leak.
+5. Otherwise: going well, naming the biggest action that is neither a leak nor sleep.
+
+Rules 2 and 3 need at least 4 h logged on both sides, because shares of less time swing too much.

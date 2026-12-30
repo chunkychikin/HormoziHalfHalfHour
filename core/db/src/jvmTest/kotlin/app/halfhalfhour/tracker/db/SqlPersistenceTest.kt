@@ -59,6 +59,16 @@ class SqlPersistenceTest {
         assertTrue(first.allActions().none { it.id == added.id })
     }
 
+    @Test fun CAT_18_order_survives_restart() {
+        val first = open().also { it.seedIfEmpty() }
+        first.moveAction(first.allActions().first { it.name == "Social" }.id, 0).ok()
+        first.moveCategory(first.allCategories()[1].id, 0).ok()
+        val second = open()
+        assertEquals(first.allCategories(), second.allCategories())
+        assertEquals("Health & Recovery", second.allCategories().first().name)
+        assertEquals(first.activeActions(), second.activeActions())
+    }
+
     @Test fun replacing_a_block_keeps_one_row() {
         val store = open().also { it.seedIfEmpty() }
         val logger = BlockLogger(store) { Sydney }

@@ -8,14 +8,38 @@ object Format {
     const val NONE: String = "-"
     private const val MINUS = "−"
     private const val ROUNDING_NUDGE = 1e-6
+    private const val MINUTES_PER_HOUR = 60
 
-    /** Hours to at most two decimals, trailing zeros dropped: 30.5 h, 21.75 h, 0 h. */
-    fun hours(h: Double): String = "${decimals(h, 2)} h"
+    /** Hours and minutes, to the nearest minute: 30 h 30 min, 14 h, 45 min, 0 min. */
+    fun hours(h: Double): String {
+        val total = (abs(h) * MINUTES_PER_HOUR + ROUNDING_NUDGE).roundToLong()
+        val whole = total / MINUTES_PER_HOUR
+        val rest = total % MINUTES_PER_HOUR
+        return when {
+            whole == 0L -> "$rest min"
+            rest == 0L -> "$whole h"
+            else -> "$whole h $rest min"
+        }
+    }
+
+    /** Hours and minutes where space is tight, such as chart labels: 21:45, 0:15. */
+    fun clock(h: Double): String {
+        val total = (h * MINUTES_PER_HOUR + ROUNDING_NUDGE).roundToLong()
+        return "${total / MINUTES_PER_HOUR}:${(total % MINUTES_PER_HOUR).toString().padStart(2, '0')}"
+    }
 
     /** A share (0.181547) as a percentage to one decimal: 18.2%. */
     fun percent(share: Double): String = "${decimals(share * 100, 1)}%"
 
-    fun signedHours(h: Double): String = signed(h, 2) + " h"
+    /** A change in hours and minutes with a sign: +1 h 30 min, −45 min, no change. */
+    fun signedHours(h: Double): String {
+        val text = hours(h)
+        return when {
+            text == "0 min" -> "no change"
+            h > 0 -> "+$text"
+            else -> "$MINUS$text"
+        }
+    }
 
     /** Percentage points to one decimal with a sign: +1.4 pp, −13.3 pp, 0 pp. */
     fun signedPoints(pp: Double): String = signed(pp, 1) + " pp"

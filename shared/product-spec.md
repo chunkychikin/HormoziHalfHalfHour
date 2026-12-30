@@ -10,8 +10,17 @@ Replace the "half half hour" Google Sheet with a fast, one-handed mobile logger 
 - Weekly dashboard with every sheet figure and both charts; week picker; this week vs last week; overall trend.
 - Naive sleep panel: hours from sleep blocks, optional 1-5 quality rating, bed/wake standard deviation.
 - Reflection (day and week), leak if-then plans and weekly budgets.
-- Category and action management: fully user-defined, user-set priority, archive keeps history.
+- Category and action management: fully user-defined, user-set priority, archive keeps history. Opened with "Edit actions" from the logging sheet and Logging settings.
 - One reminder after 4 h with no entry, never during sleep hours.
+
+## Page structure (decided 31 Dec 2026)
+| Tab | What it is for | Order on the page |
+|---|---|---|
+| Dashboard (opens first) | Overview of the chosen period | period, one takeaway, category ring, leaks and logged, then folded details |
+| New | Logging, in Day (default), Week or Month view | view button and gear, period, blocks |
+| Profile | Account and admin; a skeleton until accounts exist | name and picture, Settings, App details, Log out |
+
+Logging-only settings (Edit actions, block length) sit behind the gear on the logging screen. Reminders and the sleep window are app settings, under Profile.
 
 ## Decisions (15 Dec 2026)
 | Topic | Decision |

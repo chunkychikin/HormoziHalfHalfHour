@@ -7,8 +7,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
-/** One slice of the category donut. [startFraction] and [fraction] are shares of the full circle. */
-data class DonutSlice(val category: Category, val hours: Double, val startFraction: Double, val fraction: Double)
+/** One slice of a pie. [startFraction] is how far round the circle it begins; [share] is how much it covers. */
+data class PieSlice(val category: Category, val hours: Double, val share: Double, val startFraction: Double)
+
+/** Where the week went: a slice for each category with time logged, biggest first, and the rest by name. */
+data class CategorySplit(val slices: List<PieSlice>, val empty: List<Category>)
 
 /** [heightFraction] is this segment's height relative to the tallest bar of the week. */
 data class BarSegment(val category: Category, val hours: Double, val heightFraction: Double)
@@ -40,13 +43,18 @@ object DashboardModels {
 
     fun previousWeek(weekStart: LocalDate): LocalDate = weekStart.minus(TimeMath.DAYS_PER_WEEK, DateTimeUnit.DAY)
 
-    /** Slices for categories with time logged, in category order (DASH-03). Empty when nothing is logged. */
-    fun donut(summary: WeekSummary): List<DonutSlice> {
-        if (summary.totalHours <= 0.0) return emptyList()
+    /** Slices by hours, biggest first, ties in category order; categories with no time are listed apart (DASH-03). */
+    fun categorySplit(summary: WeekSummary): CategorySplit {
+        val (logged, empty) = summary.categoryRows.partition { it.totalHours > 0.0 }
+        return CategorySplit(slices(logged.map { it.category to it.totalHours }.sortedByDescending { it.second }), empty.map { it.category })
+    }
+
+    /** Pie slices for [hours] in the order given. */
+    fun slices(hours: List<Pair<Category, Double>>): List<PieSlice> {
+        val total = hours.sumOf { it.second }
         var start = 0.0
-        return summary.categoryRows.filter { it.totalHours > 0.0 }.map { row ->
-            val fraction = row.totalHours / summary.totalHours
-            DonutSlice(row.category, row.totalHours, start, fraction).also { start += fraction }
+        return hours.map { (category, h) ->
+            PieSlice(category, h, h / total, start).also { start += it.share }
         }
     }
 

@@ -16,6 +16,10 @@ interface CategoryRepository {
     fun addCategory(name: String, colorHex: String, description: String? = null, isLeak: Boolean = false): Result<Category>
     fun updateCategory(category: Category): Result<Category>
     fun archiveCategory(id: CategoryId): Result<Unit>
+    /** Offers the category for logging again. Refused if an active category took its name. */
+    fun restoreCategory(id: CategoryId): Result<Category>
+    /** Puts the category at [toIndex] among the active categories, clamped to the ends. */
+    fun moveCategory(id: CategoryId, toIndex: Int): Result<Unit>
     fun deleteCategory(id: CategoryId): Result<Unit>
 }
 
@@ -25,8 +29,13 @@ interface ActionRepository {
     /** Actions offered for logging: not archived, in a category that is not archived. */
     fun activeActions(): List<Action>
     fun addAction(name: String, categoryId: CategoryId, isSleep: Boolean = false): Result<Action>
+    /** Saves changes. An action that changes category goes to the end of its new category. */
     fun updateAction(action: Action): Result<Action>
     fun archiveAction(id: ActionId): Result<Unit>
+    /** Offers the action for logging again. Refused if an active action took its name. */
+    fun restoreAction(id: ActionId): Result<Action>
+    /** Puts the action at [toIndex] among the active actions of its category, clamped to the ends. */
+    fun moveAction(id: ActionId, toIndex: Int): Result<Unit>
     fun deleteAction(id: ActionId): Result<Unit>
 }
 

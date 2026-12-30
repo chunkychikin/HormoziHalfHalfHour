@@ -9,43 +9,63 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import app.halfhalfhour.tracker.calc.CategoryColors
+import app.halfhalfhour.tracker.calc.ChartPalette
 import app.halfhalfhour.tracker.calc.DayBar
-import app.halfhalfhour.tracker.calc.DonutSlice
+import app.halfhalfhour.tracker.calc.MonthDay
+import app.halfhalfhour.tracker.calc.PieSlice
 import app.halfhalfhour.tracker.calc.TrendChart
 import app.halfhalfhour.tracker.model.Category
 
 private const val FULL_CIRCLE = 360f
 private const val TOP = -90f
+private const val RING_THICKNESS = 0.2f
+private const val RING_GAP_DEGREES = 2f
 
-/** A category's colour for chart marks in the current theme (3:1 against the background). */
+/** A category's colour for dots and chart marks in the current theme (3:1 against the background). */
 @Composable
-fun chartColor(category: Category): Color {
-    val p = CategoryColors.chart(category.colorHex)
-    return hexColor(if (isSystemInDarkTheme()) p.dark else p.light)
-}
+fun chartColor(category: Category): Color = chartColor(CategoryColors.chart(category.colorHex))
 
-/** Category donut (DASH-03). Shapes only; labels live in the legend beside it. */
 @Composable
-fun DonutChart(slices: List<DonutSlice>, empty: Color, modifier: Modifier) {
+fun chartColor(palette: ChartPalette): Color = hexColor(if (isSystemInDarkTheme()) palette.dark else palette.light)
+
+/** The week's split as a ring (DASH-03), starting at the top and going clockwise. */
+@Composable
+fun SplitRing(slices: List<PieSlice>, modifier: Modifier) {
     val colors = slices.map { chartColor(it.category) }
     Canvas(modifier) {
-        val stroke = size.minDimension * 0.22f
-        val inset = stroke / 2
-        val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
-        val topLeft = Offset((size.width - size.minDimension) / 2 + inset, (size.height - size.minDimension) / 2 + inset)
-        if (slices.isEmpty()) {
-            drawArc(empty, 0f, FULL_CIRCLE, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
-        }
+        val stroke = size.minDimension * RING_THICKNESS
+        // A small gap between slices, so neighbours are told apart by more than colour.
+        val gap = if (slices.size > 1) RING_GAP_DEGREES else 0f
         slices.forEachIndexed { i, s ->
             drawArc(
                 colors[i],
                 startAngle = TOP + s.startFraction.toFloat() * FULL_CIRCLE,
-                sweepAngle = s.fraction.toFloat() * FULL_CIRCLE,
+                sweepAngle = (s.share.toFloat() * FULL_CIRCLE - gap).coerceAtLeast(1f),
                 useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
                 style = Stroke(stroke),
+            )
+        }
+    }
+}
+
+/** A day's split as a small pie, centred and sized by the time logged (LOG-14). */
+@Composable
+fun DayDot(day: MonthDay, modifier: Modifier) {
+    val colors = day.slices.map { chartColor(it.category) }
+    Canvas(modifier) {
+        val d = size.minDimension * day.sizeFraction.toFloat()
+        day.slices.forEachIndexed { i, s ->
+            drawArc(
+                colors[i],
+                startAngle = TOP + s.startFraction.toFloat() * FULL_CIRCLE,
+                sweepAngle = s.share.toFloat() * FULL_CIRCLE,
+                useCenter = true,
+                topLeft = Offset((size.width - d) / 2, (size.height - d) / 2),
+                size = Size(d, d),
             )
         }
     }
@@ -59,7 +79,8 @@ fun StackedBar(bar: DayBar, modifier: Modifier) {
         var bottom = size.height
         bar.segments.forEachIndexed { i, seg ->
             val h = seg.heightFraction.toFloat() * size.height
-            drawRect(colors[i], topLeft = Offset(0f, bottom - h), size = Size(size.width, h))
+            val gap = if (i > 0) minOf(2.dp.toPx(), h / 2) else 0f
+            drawRect(colors[i], topLeft = Offset(0f, bottom - h), size = Size(size.width, h - gap))
             bottom -= h
         }
     }
@@ -70,7 +91,7 @@ fun StackedBar(bar: DayBar, modifier: Modifier) {
 fun TrendLines(chart: TrendChart, grid: Color, modifier: Modifier) {
     val colors = chart.series.map { chartColor(it.category) }
     Canvas(modifier) {
-        drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2f)
+        drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
         val n = chart.weeks.size
         if (n == 0) return@Canvas
         val step = if (n > 1) size.width / (n - 1) else 0f
@@ -80,9 +101,9 @@ fun TrendLines(chart: TrendChart, grid: Color, modifier: Modifier) {
                 val x = if (n > 1) i * step else size.width / 2
                 val y = size.height * (1f - f.toFloat())
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                drawCircle(colors[si], radius = 5f, center = Offset(x, y))
+                drawCircle(colors[si], radius = 4.dp.toPx(), center = Offset(x, y))
             }
-            drawPath(path, colors[si], style = Stroke(width = 4f))
+            drawPath(path, colors[si], style = Stroke(width = 2.dp.toPx()))
         }
     }
 }

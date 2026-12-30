@@ -39,6 +39,22 @@ data class WeekSummary(
     val topCategory: Category?,
     val topActions: List<ActionRow>,
 ) {
+    /** Share of the time passed so far that is logged. Same basis as [unloggedHours]. */
+    val pctOfElapsedLogged: Double get() = if (hoursElapsed <= 0.0) 0.0 else (totalHours / hoursElapsed).coerceAtMost(1.0)
+
+    val isWeekOver: Boolean get() = hoursElapsed >= weekHours
+
+    /** Time in categories marked as leaks. */
+    val leakHours: Double get() = categoryRows.filter { it.category.isLeak }.sumOf { it.totalHours }
+
+    val leakPctOfLogged: Double get() = if (totalHours <= 0.0) 0.0 else leakHours / totalHours
+
+    /** The leak that took the most time, when it is among the top actions. */
+    val topLeak: ActionRow? get() = topActions.firstOrNull { it.category.isLeak }
+
+    /** The most time spent on something that is neither a leak nor sleep. */
+    val topFocus: ActionRow? get() = topActions.firstOrNull { !it.category.isLeak && !it.action.isSleep }
+
     val topAction: Action? get() = topActions.firstOrNull()?.action
 }
 
